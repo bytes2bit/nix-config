@@ -30,6 +30,11 @@
           modules = [ ./hosts/vm ];
         };
 
+        elitebook = inputs.nixpkgs.lib.nixosSystem {
+          specialArgs = { inherit inputs; };
+          modules = [ ./hosts/elitebook ];
+        };
+
         # Laptops are registered here; see README.md "Add a laptop".
       };
 
