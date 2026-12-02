@@ -1,5 +1,6 @@
 # HP EliteBook 840 G5: Intel Core i5-8250U, Intel UHD Graphics 620, 14" 1080p.
 # hardware.nix is the installer's /etc/nixos/hardware-configuration.nix.
+{ config, ... }:
 {
   imports = [
     ./hardware.nix
@@ -7,7 +8,7 @@
   ];
 
   networking.hostName = "elitebook";
-  user.name = "amine";
+  user.name = "dev";
   # Installed fresh with nothing stateful yet; never change it afterwards.
   system.stateVersion = "26.11";
 
@@ -21,7 +22,7 @@
   # EDIT: if the disk is encrypted, paste the boot.initrd.luks.devices and
   # boot.initrd.secrets lines from /etc/nixos/configuration.nix here.
 
-  home-manager.users.amine.programs.git.settings.user = {
+  home-manager.users.${config.user.name}.programs.git.settings.user = {
     name = "Amine"; # EDIT
     email = "amine@example.invalid"; # EDIT
   };
