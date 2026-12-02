@@ -1,5 +1,5 @@
 {
-  description = "NixOS and nix-darwin configs for my machines";
+  description = "Minimal NixOS developer workstation: Hyprland, Zed, Firefox, Ghostty, Claude Desktop and Codex";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -9,35 +9,37 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    nix-darwin = {
-      url = "github:nix-darwin/nix-darwin";
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = inputs: {
-    nixosConfigurations = {
-      energy = inputs.nixpkgs.lib.nixosSystem {
-        specialArgs = { inherit inputs; };
-        modules = [ ./hosts/energy ];
+  outputs =
+    inputs:
+    let
+      system = "x86_64-linux";
+      # The VM's package set carries this repository's nixpkgs config (unfree allowlist).
+      pkgs = inputs.self.nixosConfigurations.vm.pkgs;
+    in
+    {
+      nixosConfigurations = {
+        # Virtual machine used for CI, tests and trying the desktop (`make vm`).
+        vm = inputs.nixpkgs.lib.nixosSystem {
+          specialArgs = { inherit inputs; };
+          modules = [ ./hosts/vm ];
+        };
+
+        # Laptops are registered here; see README.md "Add a laptop".
       };
 
-      xps = inputs.nixpkgs.lib.nixosSystem {
-        specialArgs = { inherit inputs; };
-        modules = [ ./hosts/xps ];
-      };
-    };
+      packages.${system}.claude-desktop = pkgs.callPackage ./pkgs/claude-desktop/package.nix { };
 
-    darwinConfigurations = {
-      "PL-OLX-KCGXHGK3PY" = inputs.nix-darwin.lib.darwinSystem {
-        specialArgs = { inherit inputs; };
-        modules = [ ./hosts/work-mac ];
+      checks.${system} = {
+        vm-toplevel = inputs.self.nixosConfigurations.vm.config.system.build.toplevel;
+        vm-test = import ./tests/vm.nix { inherit inputs pkgs; };
       };
-    };
 
-    formatter = {
-      x86_64-linux = inputs.nixpkgs.legacyPackages.x86_64-linux.nixfmt-tree;
-      aarch64-darwin = inputs.nixpkgs.legacyPackages.aarch64-darwin.nixfmt-tree;
+      formatter.${system} = pkgs.nixfmt-tree;
     };
-  };
 }
