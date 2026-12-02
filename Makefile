@@ -1,51 +1,53 @@
-# Variables (override these as needed)
-HOSTNAME ?= $(shell hostname -s)
-FLAKE ?= .\#$(HOSTNAME)
-EXPERIMENTAL ?= --extra-experimental-features "nix-command flakes"
+# Common commands. HOST defaults to this machine's short hostname, which must
+# match a name under nixosConfigurations in flake.nix. Override: make build HOST=vm
+HOST ?= $(shell hostname -s)
+NIX ?= nix --extra-experimental-features "nix-command flakes"
 
-.PHONY: help install-nix install-nix-darwin darwin-rebuild nixos-rebuild \
-	nix-gc flake-update fmt
+.PHONY: help build eval test vm apply boot rollback fmt fmt-check update update-claude
 
 help:
-	@echo "Available targets:"
-	@echo "  install-nix          - Install the Nix package manager"
-	@echo "  install-nix-darwin   - Install nix-darwin using flake $(FLAKE)"
-	@echo "  darwin-rebuild       - Rebuild the nix-darwin configuration"
-	@echo "  nixos-rebuild        - Rebuild the NixOS configuration"
-	@echo "  nix-gc               - Run Nix garbage collection"
-	@echo "  flake-update         - Update flake inputs"
-	@echo "  fmt                  - Format the repository"
+	@echo "make build          Build HOST's system without activating it (./result)"
+	@echo "make eval           Evaluate every output and check formatting/assertions (no builds)"
+	@echo "make test           Boot the vm host in QEMU and run the smoke test (needs KVM)"
+	@echo "make vm             Start the vm host interactively (login: dev / dev)"
+	@echo "make apply          Build and switch HOST to this configuration now"
+	@echo "make boot           Build and activate HOST on next boot"
+	@echo "make rollback       Switch back to the previous system generation"
+	@echo "make fmt            Format all Nix files"
+	@echo "make fmt-check      Fail if any Nix file is not formatted"
+	@echo "make update         Update flake.lock (nixpkgs, home-manager, sops-nix)"
+	@echo "make update-claude  Pin Claude Desktop to the newest signed release"
+	@echo "HOST=$(HOST)"
 
-install-nix:
-	@echo "Installing Nix..."
-	@bash -o pipefail -c 'curl -fsSL https://nixos.org/nix/install | sh -s -- --daemon --yes'
-	@echo "Nix installation complete."
+build:
+	nixos-rebuild build --flake .#$(HOST)
 
-install-nix-darwin:
-	@echo "Installing nix-darwin..."
-	@sudo nix $(EXPERIMENTAL) run --inputs-from . nix-darwin#darwin-rebuild -- switch --flake "$(FLAKE)"
-	@echo "nix-darwin installation complete."
+eval:
+	$(NIX) flake check --no-build
 
-darwin-rebuild:
-	@echo "Rebuilding darwin configuration..."
-	@sudo darwin-rebuild switch --flake "$(FLAKE)"
-	@echo "Darwin rebuild complete."
+test:
+	$(NIX) build -L .#checks.x86_64-linux.vm-test
 
-nixos-rebuild:
-	@echo "Rebuilding NixOS configuration..."
-	@sudo nixos-rebuild switch --flake "$(FLAKE)"
-	@echo "NixOS rebuild complete."
+vm:
+	$(NIX) run .#nixosConfigurations.vm.config.system.build.vm
 
-nix-gc:
-	@echo "Collecting Nix garbage..."
-	@nix-collect-garbage -d
-	@sudo nix-collect-garbage -d
-	@echo "Garbage collection complete."
+apply:
+	sudo nixos-rebuild switch --flake .#$(HOST)
 
-flake-update:
-	@echo "Updating flake inputs..."
-	@nix flake update
-	@echo "Flake update complete."
+boot:
+	sudo nixos-rebuild boot --flake .#$(HOST)
+
+rollback:
+	sudo nixos-rebuild switch --rollback
 
 fmt:
-	@nix fmt
+	$(NIX) fmt
+
+fmt-check:
+	$(NIX) fmt -- --ci
+
+update:
+	$(NIX) flake update
+
+update-claude:
+	$(NIX) shell --inputs-from . nixpkgs#gnupg nixpkgs#curl -c ./pkgs/claude-desktop/update.sh
