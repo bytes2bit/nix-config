@@ -1,0 +1,115 @@
+# Zed: the primary editor. Settings stay writable (mutableUserSettings); the
+# values below are merged in on every switch.
+{ lib, pkgs, ... }:
+let
+  # Language servers and Node.js below are visible to Zed only, not on $PATH.
+  editorOnly = with pkgs; [
+    basedpyright
+    ruff
+    vtsls
+    nodejs
+  ];
+in
+{
+  programs.zed-editor = {
+    enable = true;
+    extraPackages = editorOnly;
+
+    # Languages not built into Zed. C/C++, Rust, Go, Python, JS/TS are built in.
+    extensions = [
+      "nix"
+      "toml"
+    ];
+
+    userSettings = {
+      # Claude Desktop and Codex are the AI agents; Zed's own AI stays off.
+      disable_ai = true;
+      telemetry = {
+        diagnostics = false;
+        metrics = false;
+      };
+      auto_update = false;
+
+      theme = {
+        mode = "dark";
+        dark = "One Dark";
+        light = "One Light";
+      };
+      buffer_font_family = "JetBrains Mono";
+      buffer_font_size = 14;
+      ui_font_size = 15;
+
+      format_on_save = "on";
+      ensure_final_newline_on_save = true;
+      remove_trailing_whitespace_on_save = true;
+
+      # Pick up project devShells (`use flake` in .envrc) for terminals and LSPs.
+      load_direnv = "shell_hook";
+      terminal = {
+        shell = "system";
+        font_family = "JetBrains Mono";
+      };
+
+      # Zed's npm-based helpers (e.g. Prettier) run on Nix's Node.js
+      # instead of a downloaded one.
+      node = {
+        path = lib.getExe pkgs.nodejs;
+        npm_path = lib.getExe' pkgs.nodejs "npm";
+      };
+
+      # rust-analyzer, gopls, clangd and nixd are found on $PATH, so a
+      # project devShell can provide its own versions. These three would
+      # otherwise be downloaded, so point Zed at the Nix-built binaries.
+      lsp = {
+        basedpyright.binary = {
+          path = lib.getExe' pkgs.basedpyright "basedpyright-langserver";
+          arguments = [ "--stdio" ];
+        };
+        ruff.binary = {
+          path = lib.getExe pkgs.ruff;
+          arguments = [ "server" ];
+        };
+        vtsls.binary = {
+          path = lib.getExe pkgs.vtsls;
+          arguments = [ "--stdio" ];
+        };
+        nixd.settings.formatting.command = [ "nixfmt" ];
+      };
+
+      languages = {
+        Nix = {
+          language_servers = [
+            "nixd"
+            "!nil"
+          ];
+          formatter.external.command = "nixfmt";
+        };
+        Python.language_servers = [
+          "basedpyright"
+          "ruff"
+          "!pyright"
+          "!pylsp"
+          "!ty"
+        ];
+      };
+    };
+  };
+
+  xdg.mimeApps.defaultApplications = lib.genAttrs [
+    "text/plain"
+    "text/markdown"
+    "text/x-csrc"
+    "text/x-chdr"
+    "text/x-c++src"
+    "text/x-c++hdr"
+    "text/rust"
+    "text/x-go"
+    "text/x-python"
+    "text/javascript"
+    "application/javascript"
+    "application/json"
+    "application/toml"
+    "application/x-shellscript"
+    "application/x-yaml"
+  ] (_: "dev.zed.Zed.desktop");
+}

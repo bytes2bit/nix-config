@@ -1,18 +1,25 @@
-{ lib, ... }:
+# Home Manager entry point for the primary user.
+{ config, lib, ... }:
 {
   imports = [
-    ./alacritty.nix
-    ./btop.nix
+    ./ai
+    ./dev.nix
+    ./firefox.nix
+    ./ghostty.nix
     ./git.nix
-    ./k8s.nix
-    ./neovim
-    ./opencode.nix
     ./packages.nix
-    ./scripts
     ./shell.nix
-    ./tmux.nix
+    ./zed.nix
   ];
 
-  home.stateVersion = lib.mkDefault "26.05";
-  xdg.enable = true;
+  home.stateVersion = lib.mkDefault "26.11";
+
+  xdg = {
+    enable = true;
+    mimeApps.enable = true;
+  };
+
+  # User-level secrets (sops-nix Home Manager module). Inert until
+  # sops.secrets is declared; see docs/secrets.md.
+  sops.age.keyFile = "${config.xdg.configHome}/sops/age/keys.txt";
 }
