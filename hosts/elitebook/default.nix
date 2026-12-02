@@ -23,7 +23,7 @@
   # boot.initrd.secrets lines from /etc/nixos/configuration.nix here.
 
   home-manager.users.${config.user.name}.programs.git.settings.user = {
-    name = "Amine"; # EDIT
-    email = "amine@example.invalid"; # EDIT
+    name = "mohamedamine-dev"; # EDIT
+    email = "rabii.mohamedamine.dev@gmail.com"; # EDIT
   };
 }
