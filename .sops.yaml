@@ -1,0 +1,19 @@
+# sops recipients and encryption rules. Public age keys only: private keys never
+# enter this repository. Setup, use, recovery and rotation: docs/secrets.md.
+#
+# Uncomment and replace the placeholders when you create your first secret.
+#
+# keys:
+#   - &recovery age1...    # offline recovery key, never stored on a laptop
+#   - &alice age1...       # user key: ~/.config/sops/age/keys.txt
+#   - &laptop age1...      # host key: /var/lib/sops-nix/key.txt on host "laptop"
+#
+# creation_rules:
+#   # Host secrets, decrypted at boot into /run/secrets/
+#   - path_regex: ^hosts/laptop/secrets\.yaml$
+#     key_groups:
+#       - age: [*laptop, *alice, *recovery]
+#   # User secrets, decrypted at login into ~/.config/sops-nix/secrets/
+#   - path_regex: ^secrets/alice\.yaml$
+#     key_groups:
+#       - age: [*alice, *recovery]
