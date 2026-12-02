@@ -1,0 +1,62 @@
+# Hyprland desktop (system side). The user session lives in ./session.nix.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
+  home-manager.users.${config.user.name}.imports = [ ./session.nix ];
+
+  # UWSM runs Hyprland as a systemd session, so graphical-session.target
+  # starts the Home Manager services (Waybar, Mako, Hypridle, Hyprpaper, ...).
+  programs.hyprland = {
+    enable = true;
+    withUWSM = true;
+  };
+
+  services.greetd = {
+    enable = true;
+    settings.default_session.command = lib.concatStringsSep " " [
+      (lib.getExe pkgs.tuigreet)
+      "--time"
+      "--remember"
+      "--asterisks"
+      "--cmd 'uwsm start hyprland-uwsm.desktop'"
+    ];
+  };
+
+  # File chooser and appearance settings for GTK/Electron apps; screen
+  # sharing comes from xdg-desktop-portal-hyprland (added by programs.hyprland).
+  xdg.portal.extraPortals = [ pkgs.xdg-desktop-portal-gtk ];
+
+  # Secret Service for Claude Desktop, gh and Firefox. Unlocked at login.
+  services.gnome.gnome-keyring.enable = true;
+  security.pam.services.greetd.enableGnomeKeyring = true;
+  security.pam.services.hyprlock = { };
+
+  programs.thunar.enable = true;
+  services.gvfs.enable = true; # Trash and removable drives in Thunar
+
+  # Appearance defaults. GTK3 on Wayland, libadwaita, and (through the GTK
+  # portal) Electron and Firefox read GSettings, not gtk settings.ini. A system
+  # database works from the first login; users can still override it.
+  programs.dconf = {
+    enable = true;
+    profiles.user.databases = [
+      {
+        settings."org/gnome/desktop/interface" = {
+          color-scheme = "prefer-dark";
+          gtk-theme = "Adwaita-dark";
+          icon-theme = "Adwaita";
+          cursor-theme = "Adwaita";
+        };
+      }
+    ];
+  };
+
+  # Run Electron apps (Claude Desktop) natively on Wayland.
+  environment.sessionVariables.NIXOS_OZONE_WL = "1";
+
+  fonts.packages = [ pkgs.jetbrains-mono ];
+}
