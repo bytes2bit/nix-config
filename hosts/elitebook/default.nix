@@ -1,6 +1,6 @@
 # HP EliteBook 840 G5: Intel Core i5-8250U, Intel UHD Graphics 620, 14" 1080p.
 # hardware.nix is the installer's /etc/nixos/hardware-configuration.nix.
-{ config, ... }:
+{ config, pkgs, ... }:
 {
   imports = [
     ./hardware.nix
@@ -19,11 +19,12 @@
   # Intel's thermal daemon: keeps the i5-8250U from throttling hard under load.
   services.thermald.enable = true;
 
-  # EDIT: if the disk is encrypted, paste the boot.initrd.luks.devices and
-  # boot.initrd.secrets lines from /etc/nixos/configuration.nix here.
+  # Hardware video decoding (VA-API) on the UHD 620: video in Firefox plays on
+  # the GPU's media engine instead of the CPU, which saves a lot of battery.
+  hardware.graphics.extraPackages = [ pkgs.intel-media-driver ];
 
   home-manager.users.${config.user.name}.programs.git.settings.user = {
-    name = "mohamedamine-dev"; # EDIT
-    email = "rabii.mohamedamine.dev@gmail.com"; # EDIT
+    name = "mohamedamine-dev";
+    email = "rabii.mohamedamine.dev@gmail.com";
   };
 }
