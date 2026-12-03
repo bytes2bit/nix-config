@@ -21,14 +21,28 @@ Project instruction files take precedence over this one.
 
 ## This machine
 
-- NixOS, configured declaratively from a flake. Do not use `nix-env -i`, `sudo
-  pip install` or `npm -g`; system changes belong in the configuration repository.
+- NixOS, configured declaratively from the flake in `~/nix-config`
+  (github.com/bytes2bit/nix-config); the host's configuration is named after
+  its hostname. Do not use `nix-env -i`, `sudo pip install` or `npm -g`.
+- To change the system (packages, settings, desktop, these instructions): edit
+  `~/nix-config`, following its `AGENTS.md`, then apply with `nh os switch`
+  (asks for the sudo password) and roll back with `make rollback`. Never edit
+  files under `/etc`, `~/.config` or the Nix store that the flake manages; they
+  are overwritten on the next switch. Map: `hosts/<hostname>/` machine settings,
+  `modules/nixos/` system, `modules/nixos/hyprland/` desktop (Hyprland, Waybar,
+  Fuzzel, Mako, Hyprlock; colours in `palette.nix`), `modules/home/` user
+  programs and dotfiles, `modules/home/ai/` agent settings.
+- Desktop: Hyprland (Lua config) under UWSM, Waybar, Fuzzel, Mako, Ghostty,
+  Zed, Firefox, Thunar. Theme: Kanagawa Dragon everywhere.
+- To run a tool once without installing it: `, <command>` or
+  `nix shell nixpkgs#<package>`.
 - Project dependencies come from the project: a flake devShell (`nix develop`,
   or `use flake` in `.envrc` with direnv), `uv` for Python, `bun` for
   JavaScript/TypeScript, Cargo for Rust, Go modules for Go.
 - Globally available: gcc, clang, clangd, gdb, cmake, make, ninja, pkg-config,
   rustc, cargo, rustfmt, clippy, rust-analyzer, go, gopls, bun, python3, uv,
-  nixd, nixfmt, git, gh, ripgrep, fd, jq. Node.js is not installed globally;
+  nixd, nixfmt, git, gh, lazygit, delta, ripgrep, fd, jq, fzf, bat, eza,
+  hyperfine, perf, strace. Node.js is not installed globally;
   use `bun`, or `nix shell nixpkgs#nodejs` when Node itself is required.
 - C/C++ libraries are not in a global include path on NixOS. Use a devShell with
   the libraries and `pkg-config`.

@@ -6,17 +6,27 @@ Forked from [AlexNabokikh/nix-config](https://github.com/AlexNabokikh/nix-config
 Claude Desktop and Codex CLI.
 
 Every installed package serves a stated requirement. If you need something
-else, add it when you need it.
+else, add it when you need it, or run it once with `, <command>`.
+
+The whole desktop uses one palette, Kanagawa Dragon
+(`modules/nixos/hyprland/palette.nix`): Hyprland, Waybar, Fuzzel, Mako,
+Hyprlock, the login screen, the console and a wallpaper generated from it at
+build time. Ghostty and Zed use their own "Kanagawa Dragon" themes, and
+terminal tools use the terminal's colours. It is tuned to be light on the
+machine: no blur, transparency or idle animations, hardware video decoding,
+compressed RAM swap, and low-priority Nix builds.
 
 ## What you get
 
 | Area | Choice |
 | --- | --- |
-| Base | NixOS unstable (pinned in `flake.lock`), Home Manager, systemd-boot (3 s timeout, 10 generations), NetworkManager, firewall, PipeWire + WirePlumber, Bluetooth, power-profiles-daemon, fwupd, sudo with password |
-| Desktop | Hyprland (via UWSM, greetd + tuigreet login), Waybar, Fuzzel, Mako, Hyprlock, Hypridle, Hyprpaper, Thunar, GNOME Keyring, GTK/Hyprland portals |
-| Apps | Ghostty (terminal), Firefox (browser), Zed (editor), nano (fallback editor), Claude Desktop, Codex CLI |
-| Shell | Zsh, Starship, direnv + nix-direnv |
-| Utilities | git, gh, curl, wget, ripgrep, fd, jq, zip, unzip, nh |
+| Base | NixOS unstable (pinned in `flake.lock`), Home Manager, systemd-boot (3 s timeout, 10 generations), NetworkManager, firewall, PipeWire + WirePlumber, Bluetooth, power-profiles-daemon, UPower, fwupd, zram swap, systemd-oomd, sudo with password |
+| Desktop | Hyprland (via UWSM, greetd + tuigreet login), Waybar, Fuzzel, Mako (also the volume/brightness display), Hyprlock, Hypridle, Hyprpaper, hyprsunset (night light), cliphist (clipboard history), Thunar, GNOME Keyring, GTK/Hyprland portals |
+| Look | Kanagawa Dragon, adw-gtk3, Papirus icons, Bibata cursor, Adwaita Sans + JetBrains Mono + Noto (all scripts, emoji) + Nerd Font symbols |
+| Apps | Ghostty (terminal), Firefox (browser, with uBlock Origin), Zed (editor), nano (fallback editor), Claude Desktop, Codex CLI |
+| Shell | Zsh (autosuggestions, syntax highlighting), Starship, fzf, zoxide, eza, bat, direnv + nix-direnv, nix-index + comma |
+| Utilities | git, gh, lazygit, delta, curl, wget, ripgrep, fd, jq, zip, unzip, btop, fastfetch, powertop, bluetui, nh |
+| Measuring | hyperfine, perf, strace |
 | C/C++ | gcc, clang, clangd, gdb, cmake, make, ninja, pkg-config |
 | Rust | rustc, cargo, rustfmt, clippy, rust-analyzer (nixpkgs, no rustup) |
 | Go | go, gopls |
@@ -37,7 +47,8 @@ hosts/
 modules/
   nixos/base.nix           system baseline imported by every host
   nixos/claude-desktop.nix Claude Desktop + nix-ld
-  nixos/hyprland/          desktop: system side, user session, hyprland.lua
+  nixos/hyprland/          desktop: system side, user session, hyprland.lua,
+                           palette.nix (colours), wallpaper.nix (generated)
   home/                    Home Manager: shell, git, utilities, toolchains, apps
   home/ai/                 Claude Code + Codex settings and shared AGENTS.md
 pkgs/claude-desktop/       package of Anthropic's official .deb + update script
@@ -179,7 +190,7 @@ Run from the repository root. `HOST` defaults to `hostname -s`.
 | `make boot` | `sudo nixos-rebuild boot --flake .#$HOST` | Activate on next boot |
 | `make rollback` | `sudo nixos-rebuild switch --rollback` | Return to the previous generation (older ones: pick in the boot menu) |
 | `make fmt` / `make fmt-check` | `nix fmt` (nixfmt via treefmt) | Format / check formatting |
-| `make update` | `nix flake update` | Update nixpkgs, Home Manager, sops-nix; then `make test` and commit `flake.lock` |
+| `make update` | `nix flake update` | Update nixpkgs, Home Manager, sops-nix, the nix-index database; then `make test` and commit `flake.lock` |
 | `make update-claude` | `pkgs/claude-desktop/update.sh` | Pin Claude Desktop to Anthropic's newest signed release |
 
 `nh os switch` (flake path preset to `~/nix-config`) is an alternative to
@@ -193,19 +204,35 @@ Run from the repository root. `HOST` defaults to `hostname -s`.
 | Super + Return | Ghostty |
 | Super + Space | Fuzzel (app launcher) |
 | Super + B / C / E / A | Firefox / Zed / Thunar / Claude Desktop |
+| Super + V | Clipboard history |
+| Super + N / Shift + N | Dismiss notifications / bring the last one back |
 | Super + Q | Close window |
-| Super + F / V / T | Fullscreen / toggle floating / toggle split |
+| Super + F / T | Fullscreen / toggle split |
+| Super + Shift + Space | Toggle floating |
 | Super + arrows or H J K L | Move focus (add Shift to move the window) |
 | Super + 1-0 | Workspace 1-10 (add Shift to move the window) |
+| Super + Tab | Previous workspace |
+| Super + S / Shift + S | Show or hide the scratchpad / move the window there |
 | Super + drag (left / right) | Move / resize window |
+| Three-finger swipe | Next / previous workspace |
 | Print / Shift + Print | Screenshot region / screen to `~/Pictures/Screenshots` and the clipboard |
 | Super + Escape | Lock |
-| Super + Shift + Escape | Log out |
-| Volume, mute, brightness keys | Work, also on the lock screen |
+| Super + Shift + Escape | Power menu (lock, suspend, log out, reboot, shut down) |
+| Volume, mute, brightness keys | Work, also on the lock screen, and show the level |
 
 The screen locks after 5 minutes idle, turns off at 5.5 and the laptop
-suspends at 15. Waybar: click volume for the mixer, network for `nmtui`,
-Bluetooth for `bluetoothctl`.
+suspends at 15; a fullscreen window keeps it awake, and so does the coffee cup
+in Waybar. From 20:00 to 07:00 (local time) the screen is warmer.
+
+Waybar, left to right after the clock: tray, stay awake, power profile (click
+to cycle), Wi-Fi (`nmtui`), Bluetooth (`bluetui`), volume (click for the mixer,
+right-click to mute), battery, power menu.
+
+In the shell: `cd <part of a path>` jumps to the most used match (zoxide),
+Ctrl+R searches history, Ctrl+T inserts a file, Alt+C changes directory (fzf),
+`ls`/`ll`/`lt` list with Git status (eza), `lg` opens lazygit, `man` pages are
+highlighted (bat). A command that is not installed shows which package has it;
+`, <command>` runs it once without installing.
 
 ## After the first login
 
@@ -253,11 +280,15 @@ history and caches stay in `~/.claude*`, `~/.config/Claude` and `~/.codex`.
 - Global C/C++ compilers have no global library include path (NixOS has none);
   use a devShell with the libraries and pkg-config.
 - The desktop is tested in a VM with software rendering: login, session
-  services, keyring, app windows, keybinding config, DPMS and toolchains are
+  services, keyring, app windows, keybinding config, floating tools, the
+  volume display, clipboard history, the power menu, DPMS and toolchains are
   covered. Hyprpaper and Hyprlock start but cannot draw there (no GPU render
-  node), so the wallpaper and lock screen are unverified visually. Suspend,
-  Bluetooth, audio devices, screen sharing, GPU acceleration and signing in to
-  Claude/Codex must be checked on a real laptop.
+  node), so the wallpaper and lock screen are unverified visually, and the
+  night light cannot change colours in the VM. Suspend, Bluetooth, audio
+  devices, screen sharing, GPU acceleration, hardware video decoding and
+  signing in to Claude/Codex must be checked on a real laptop.
+- Zed downloads its Kanagawa theme extension on first start; until then it
+  uses its default theme. Firefox installs uBlock Origin the same way.
 
 ## License
 

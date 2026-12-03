@@ -75,12 +75,19 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import json
+    import shlex
 
     def user(cmd):
         return machine.succeed(f"su - dev -c {json.dumps(cmd)}")
 
     def hypr(args):
         return user(f"hyprctl -i 0 {args}")
+
+    def session(cmd):
+        return user(f"XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus {cmd}")
+
+    def clients():
+        return json.loads(hypr("-j clients"))
 
     def window_classes():
         return [c["class"] for c in json.loads(hypr("-j clients"))]
@@ -93,6 +100,7 @@ pkgs.testers.runNixOSTest {
         # D-Bus activated on first use.
         print(machine.succeed("powerprofilesctl get"))
         machine.succeed("test -e /run/current-system/sw/share/nix-ld/lib/ld.so")
+        assert "zram0" in machine.succeed("swapon --show"), "no zram swap"
 
     with subtest("host secret is decrypted at activation"):
         machine.fail("test -e /run/secrets/example")
@@ -110,8 +118,8 @@ pkgs.testers.runNixOSTest {
     with subtest("Hyprland session starts"):
         machine.wait_until_succeeds("su - dev -c 'hyprctl -i 0 monitors'", timeout=120)
         errors = hypr("configerrors").strip()
-        print(f"configerrors: {errors!r}")
-        for unit in ["waybar", "hypridle", "hyprpaper", "hyprpolkitagent", "pipewire", "wireplumber"]:
+        assert errors in ("", "no errors"), errors
+        for unit in ["waybar", "hypridle", "hyprpaper", "hyprpolkitagent", "pipewire", "wireplumber", "cliphist"]:
             machine.wait_until_succeeds(f"systemctl --user -M dev@ is-active {unit}.service", timeout=60)
 
     with subtest("user secret is decrypted"):
@@ -133,10 +141,40 @@ pkgs.testers.runNixOSTest {
             )
         print(hypr("-j clients"))
         machine.screenshot("desktop")
+        hypr("dispatch 'hl.dsp.focus({ workspace = 2 })'")
+        machine.screenshot("bar-and-empty-workspace")
         # PAM unlocked the login keyring, so Claude Desktop stored its key
         # without a keyring password prompt.
         assert "gcr-prompter" not in window_classes(), window_classes()
         user("test -f ~/.local/share/keyrings/login.keyring")
+
+    with subtest("desktop helpers: OSD, clipboard history, power menu, floating tools"):
+        session("osd volume-up")
+        notes = session("makoctl list")
+        assert "Volume" in notes, notes
+        session("osd brightness-down || true")
+        session("wl-copy clipboard-history-works")
+        machine.wait_until_succeeds("su - dev -c 'XDG_RUNTIME_DIR=/run/user/1000 cliphist list' | grep -q clipboard-history-works", timeout=30)
+        machine.screenshot("osd")
+        # The bar's Wi-Fi button, run exactly as Waybar would.
+        bar = json.loads(user("cat ~/.config/waybar/config"))
+        bar = bar[0] if isinstance(bar, list) else bar
+        machine.succeed(f"printf '%s\\n' {shlex.quote(bar['network']['on-click'])} > /tmp/wifi.sh && chmod 755 /tmp/wifi.sh")
+        hypr("dispatch 'hl.dsp.exec_cmd(\"/tmp/wifi.sh\")'")
+        machine.wait_until_succeeds("su - dev -c 'hyprctl -i 0 -j clients' | grep -q tui.float", timeout=60)
+        tool = [c for c in clients() if c["class"] == "tui.float"][0]
+        assert tool["floating"] and tool["size"] == [900, 580], tool
+        machine.sleep(2)
+        machine.screenshot("wifi")
+        hypr("dispatch 'hl.dsp.exec_cmd(\"powermenu\")'")
+        machine.wait_until_succeeds("pgrep -u dev -x fuzzel", timeout=30)
+        machine.sleep(1)
+        machine.screenshot("powermenu")
+        machine.succeed("pkill -u dev -x fuzzel")
+        # Super+Tab and the scratchpad dispatchers parse and run.
+        hypr("dispatch 'hl.dsp.focus({ workspace = \"previous\" })'")
+        hypr("dispatch 'hl.dsp.workspace.toggle_special(\"scratch\")'")
+        hypr("dispatch 'hl.dsp.workspace.toggle_special(\"scratch\")'")
 
     with subtest("graphics: Vulkan device for Zed"):
         out = user("vulkaninfo --summary 2>&1")
@@ -163,8 +201,13 @@ pkgs.testers.runNixOSTest {
                      "rust-analyzer --version", "gopls version", "nixd --version", "nixfmt --version", "uv --version",
                      "nh --version", "gh --version", "rg --version", "fd --version", "jq --version", "zip -v",
                      "unzip -v", "wget --version", "curl --version", "direnv version", "starship --version",
-                     "codex --version"]:
+                     "codex --version", "lazygit --version", "delta --version", "eza --version",
+                     "bat --version", "zoxide --version", "fzf --version", "btop --version",
+                     "fastfetch --version", "hyperfine --version", "perf --version", "strace --version",
+                     "powertop --version", "bluetui --version", ", --version"]:
             user(tool)
+        # The prebuilt nix-index database answers offline.
+        assert "cowsay" in user("nix-locate --whole-name --at-root /bin/cowsay")
         machine.succeed("su - dev -c 'test -d \"$RUST_SRC_PATH\"'")
 
     with subtest("Desktop's downloaded Claude Code runs through nix-ld"):
@@ -173,7 +216,7 @@ pkgs.testers.runNixOSTest {
         print(user("/etc/claude-code-release/claude --version"))
 
     with subtest("nothing redundant on PATH"):
-        for absent in ["node", "npm", "yarn", "pnpm", "claude", "nvim", "vim", "tmux", "code", "docker", "podman"]:
+        for absent in ["node", "npm", "yarn", "pnpm", "claude", "nvim", "vim", "tmux", "code", "docker", "podman", "wofi", "rofi"]:
             user(f"! command -v {absent}")
 
     with subtest("generated configuration"):
@@ -187,6 +230,8 @@ pkgs.testers.runNixOSTest {
         user("test -w ~/.claude/settings.json && test -w ~/.codex/config.toml")
         zed = user("cat ~/.config/zed/settings.json")
         assert '"disable_ai": true' in zed or '"disable_ai":true' in zed
+        assert "Kanagawa Dragon" in zed
+        assert "Kanagawa Dragon" in user("cat ~/.config/ghostty/config")
         assert "firefox.desktop" in user("xdg-mime query default x-scheme-handler/https")
         assert "dev.zed.Zed.desktop" in user("xdg-mime query default text/plain")
         assert "thunar.desktop" in user("xdg-mime query default inode/directory")
