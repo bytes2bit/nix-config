@@ -25,6 +25,13 @@
         FeatureRecommendations = false;
         SkipOnboarding = true;
       };
+      # uBlock Origin, installed from addons.mozilla.org on first start and
+      # kept updated by Firefox. Blocking ads and trackers also saves CPU,
+      # memory and battery on most pages.
+      ExtensionSettings."uBlock0@raymondhill.net" = {
+        installation_mode = "normal_installed";
+        install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
+      };
     };
 
     profiles.default = {
@@ -33,6 +40,13 @@
         "privacy.globalprivacycontrol.enabled" = true;
         # Native file chooser through xdg-desktop-portal-gtk.
         "widget.use-xdg-desktop-portal.file-picker" = 1;
+        # Decode video on the GPU (VA-API) where the driver allows it.
+        "media.ffmpeg.vaapi.enabled" = true;
+        # Restore the previous session; no sponsored or recommended clutter.
+        "browser.startup.page" = 3;
+        "browser.toolbars.bookmarks.visibility" = "never";
+        "browser.newtabpage.activity-stream.showSponsoredTopSites" = false;
+        "browser.urlbar.suggest.quicksuggest.sponsored" = false;
       };
     };
   };

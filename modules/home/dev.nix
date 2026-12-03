@@ -35,6 +35,11 @@
     # Nix
     nixd
     nixfmt
+
+    # Measuring: benchmarks (hyperfine), CPU profiles (perf), syscalls (strace).
+    hyperfine
+    perf
+    strace
   ];
 
   # rust-analyzer needs the standard library sources of the same rustc.
