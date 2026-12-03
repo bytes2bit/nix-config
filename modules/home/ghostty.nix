@@ -4,12 +4,12 @@
     enableZshIntegration = true;
     settings = {
       # Same palette as the desktop (modules/nixos/hyprland/palette.nix).
-      theme = "Kanagawa Dragon";
+      theme = "Apple System Colors";
       font-family = "JetBrains Mono";
       font-size = 11;
       window-decoration = "none";
-      window-padding-x = 12;
-      window-padding-y = 10;
+      window-padding-x = 14;
+      window-padding-y = 12;
       window-padding-balance = true;
       cursor-style = "bar";
       # A blinking cursor redraws twice a second for nothing.

@@ -42,6 +42,8 @@
         "widget.use-xdg-desktop-portal.file-picker" = 1;
         # Decode video on the GPU (VA-API) where the driver allows it.
         "media.ffmpeg.vaapi.enabled" = true;
+        # Scrolling that glides and eases out like a Mac's trackpad scrolling.
+        "general.smoothScroll.msdPhysics.enabled" = true;
         # Restore the previous session; no sponsored or recommended clutter.
         "browser.startup.page" = 3;
         "browser.toolbars.bookmarks.visibility" = "never";

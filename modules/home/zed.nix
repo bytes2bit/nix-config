@@ -19,7 +19,7 @@ in
     extensions = [
       "nix"
       "toml"
-      "kanagawa-themes"
+      "macos-classic"
     ];
 
     userSettings = {
@@ -31,16 +31,16 @@ in
       };
       auto_update = false;
 
-      # Same palette as the desktop; One Dark until the extension has
-      # downloaded on first start.
+      # Native macOS look, dark like the desktop; One Dark until the
+      # extension has downloaded on first start.
       theme = {
         mode = "dark";
-        dark = "Kanagawa Dragon";
-        light = "Kanagawa Lotus";
+        dark = "macOS Classic Dark";
+        light = "macOS Classic Light";
       };
       buffer_font_family = "JetBrains Mono";
       buffer_font_size = 14;
-      ui_font_family = "Adwaita Sans";
+      ui_font_family = "Inter";
       ui_font_size = 15;
 
       # Quiet chrome: less to look at, nothing redrawing while idle.

@@ -1,6 +1,10 @@
-# Hyprland user session (Home Manager): compositor config, bar, launcher,
-# notifications, lock, idle, night light, wallpaper and GTK appearance.
+# Hyprland user session (Home Manager): compositor config, menu bar, dock,
+# launcher, notifications, lock, idle, night light, wallpaper and GTK
+# appearance. The look follows macOS: translucent glass on the bar, dock,
+# launcher and notifications, one interface font (Inter), soft shadows and
+# spring animations (hyprland.lua).
 {
+  config,
   lib,
   osConfig,
   pkgs,
@@ -8,18 +12,27 @@
 }:
 let
   c = import ./palette.nix;
-  font = "JetBrains Mono";
+  font = "Inter";
   wallpaper = import ./wallpaper.nix {
     inherit pkgs;
     palette = c;
   };
   xkb = osConfig.services.xserver.xkb;
 
-  # bibata-cursors ships twelve variants (320 MB); keep the one in use.
-  cursor = pkgs.runCommand "bibata-modern-ice" { } ''
+  # bibata-cursors ships twelve variants (320 MB); keep the one in use: black
+  # with a white outline, like the Mac pointer.
+  cursor = pkgs.runCommand "bibata-modern-classic" { } ''
     mkdir -p $out/share/icons
-    cp -r ${pkgs.bibata-cursors}/share/icons/Bibata-Modern-Ice $out/share/icons/
+    cp -r ${pkgs.bibata-cursors}/share/icons/Bibata-Modern-Classic $out/share/icons/
   '';
+
+  # Big Sur-style icons. They fall back to KDE's Breeze, which is not
+  # installed; fall back to Adwaita (installed below) instead.
+  icons = pkgs.whitesur-icon-theme.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      sed -i 's/^Inherits=.*/Inherits=Adwaita,hicolor/' $out/share/icons/*/index.theme
+    '';
+  });
 
   # nixpkgs' cliphist also installs example pickers for wofi, rofi and fzf,
   # which pull wofi into the system; only the cliphist binary is used here.
@@ -27,6 +40,10 @@ let
     postPatch = "";
     postInstall = "";
   };
+
+  # Wi-Fi, Bluetooth and "About" open in a small floating terminal (window rule
+  # "float-tools" in hyprland.lua).
+  floating = cmd: "uwsm app -- ghostty --class=tui.float --gtk-single-instance=false -e ${cmd}";
 
   # Small scripts for things no package does on its own. Bound to keys in
   # hyprland.lua and clickable in Waybar.
@@ -105,10 +122,11 @@ let
     runtimeInputs = [ pkgs.fuzzel ];
     text = ''
       choice=$(printf '%s\n' \
-        "󰌾  Lock" "󰒲  Suspend" "󰍃  Log out" \
+        "  About this computer" "󰌾  Lock" "󰒲  Suspend" "󰍃  Log out" \
         "󰜉  Reboot" "󰐥  Shut down" \
-        | fuzzel --dmenu --prompt "" --lines 5 --width 18) || exit 0
+        | fuzzel --dmenu --prompt "" --lines 6 --width 24) || exit 0
       case "$choice" in
+        *About*) ${floating "sh -c 'fastfetch; read -rsn1'"} ;;
         *Lock) loginctl lock-session ;;
         *Suspend) systemctl suspend ;;
         *"Log out") uwsm stop ;;
@@ -129,10 +147,6 @@ let
       cliphist list | fuzzel --dmenu --prompt "󰅌  " --with-nth 2 | cliphist decode | wl-copy
     '';
   };
-
-  # Wi-Fi and Bluetooth TUIs open in a small floating terminal (window rule
-  # "float-tools" in hyprland.lua).
-  floating = cmd: "uwsm app -- ghostty --class=tui.float --gtk-single-instance=false -e ${cmd}";
 
   # nmtui's colours (newt), in the terminal's ANSI palette instead of its
   # default blue and grey.
@@ -172,7 +186,6 @@ in
       local xkb = { layout = "${xkb.layout}", variant = "${xkb.variant}", options = "${
         lib.optionalString (xkb.options != null) xkb.options
       }" }
-      local colors = { accent = "rgb(${c.accent})", inactive = "rgb(${c.bg3})" }
 
     ''
     + builtins.readFile ./hyprland.lua;
@@ -187,33 +200,62 @@ in
     brightnessctl
     pwvucontrol
     bluetui
-    # Symbolic icons GTK 4 and libadwaita apps expect; Papirus' fallback.
+    # Symbolic icons GTK 4 and libadwaita apps expect; WhiteSur's fallback.
     adwaita-icon-theme
   ];
 
+  # The menu bar: system menu and the focused app's name on the left,
+  # workspaces in the middle, status and the clock on the right.
   programs.waybar = {
     enable = true;
     systemd.enable = true;
     settings.main = {
       layer = "top";
       position = "top";
-      height = 30;
+      height = 28;
       spacing = 0;
-      modules-left = [ "hyprland/workspaces" ];
-      modules-center = [ "clock" ];
+      modules-left = [
+        "custom/menu"
+        "hyprland/window"
+      ];
+      modules-center = [ "hyprland/workspaces" ];
       modules-right = [
         "tray"
         "idle_inhibitor"
         "power-profiles-daemon"
-        "network"
         "bluetooth"
+        "network"
         "pulseaudio"
         "battery"
-        "custom/power"
+        "clock"
       ];
 
+      "custom/menu" = {
+        format = "";
+        tooltip = false;
+        on-click = "powermenu";
+      };
+      "hyprland/window" = {
+        format = "{class}";
+        separate-outputs = true;
+        # App IDs to the names people know them by.
+        rewrite = {
+          "com\\.mitchellh\\.ghostty" = "Ghostty";
+          "firefox" = "Firefox";
+          "dev\\.zed\\.Zed" = "Zed";
+          "com\\.anthropic\\.Claude" = "Claude";
+          "thunar" = "Files";
+          "tui\\.float" = "Settings";
+          "com\\.saivert\\.pwvucontrol" = "Sound";
+        };
+      };
       "hyprland/workspaces" = {
-        format = "{id}";
+        format = "{icon}";
+        format-icons = {
+          active = "●";
+          default = "●";
+          empty = "○";
+        };
         persistent-workspaces."*" = 5;
       };
       clock = {
@@ -272,20 +314,20 @@ in
         on-click = floating "bluetui";
       };
       pulseaudio = {
-        format = "{icon}  {volume}%";
+        format = "{icon}";
         format-muted = "󰖁";
         format-icons.default = [
           "󰕿"
           "󰖀"
           "󰕾"
         ];
-        tooltip-format = "{desc}";
+        tooltip-format = "{desc}  {volume}%";
         on-click = "uwsm app -- pwvucontrol";
         on-click-right = "osd volume-mute";
       };
       battery = {
-        format = "{icon}  {capacity}%";
-        format-charging = "󰂄  {capacity}%";
+        format = "{capacity}%  {icon}";
+        format-charging = "{capacity}%  󰂄";
         format-icons = [
           "󰁺"
           "󰁻"
@@ -304,67 +346,67 @@ in
           critical = 10;
         };
       };
-      "custom/power" = {
-        format = "󰐥";
-        tooltip-format = "Power menu";
-        on-click = "powermenu";
-      };
     };
+    # Translucent over the blurred wallpaper (layer rule "glass" in
+    # hyprland.lua), white text, no boxes: the bar recedes like a Mac's.
     style = ''
       * {
         font-family: "${font}", "Symbols Nerd Font Mono";
         font-size: 13px;
+        font-weight: 500;
         min-height: 0;
         border: none;
         border-radius: 0;
       }
       window#waybar {
-        background: #${c.bg1};
-        color: #${c.fgDim};
+        background: alpha(#${c.bg}, 0.45);
+        color: #${c.fg};
       }
       tooltip {
-        background: #${c.bg};
-        border: 1px solid #${c.bg4};
-        border-radius: 8px;
+        background: alpha(#${c.bg2}, 0.96);
+        border: 1px solid alpha(#ffffff, 0.12);
+        border-radius: 10px;
       }
       tooltip label {
         color: #${c.fg};
       }
-      #workspaces {
-        margin: 4px 6px;
+      #custom-menu {
+        font-size: 15px;
+        padding: 0 10px 0 16px;
+      }
+      #window {
+        font-weight: 700;
+        padding: 0 8px;
       }
       #workspaces button {
-        padding: 0 9px;
-        margin: 0 2px;
-        color: #${c.bg5};
+        padding: 0 5px;
+        color: alpha(#${c.fg}, 0.35);
         background: transparent;
-        border-radius: 6px;
         box-shadow: none;
         text-shadow: none;
-      }
-      #workspaces button:hover {
-        background: #${c.bg3};
-        color: #${c.fg};
+        font-size: 9px;
       }
       #workspaces button.active {
-        background: #${c.bg3};
-        color: #${c.accent};
+        color: #${c.fg};
       }
       #workspaces button.urgent {
-        color: #${c.red};
+        color: #${c.orange};
+      }
+      #workspaces button:hover {
+        color: alpha(#${c.fg}, 0.7);
+        background: transparent;
+      }
+      #tray, #idle_inhibitor, #power-profiles-daemon, #bluetooth, #network,
+      #pulseaudio, #battery, #clock {
+        padding: 0 8px;
       }
       #clock {
-        color: #${c.fg};
-        font-weight: bold;
-      }
-      #tray, #idle_inhibitor, #power-profiles-daemon, #network, #bluetooth,
-      #pulseaudio, #battery, #custom-power {
-        padding: 0 9px;
+        padding-right: 16px;
       }
       #idle_inhibitor.activated, #power-profiles-daemon.performance {
-        color: #${c.yellow};
+        color: #${c.orange};
       }
-      #power-profiles-daemon.power-saver, #battery.charging {
+      #battery.charging {
         color: #${c.green};
       }
       #battery.warning:not(.charging) {
@@ -374,46 +416,111 @@ in
         color: #${c.red};
       }
       #pulseaudio.muted, #network.disconnected, #bluetooth.off {
-        color: #${c.bg5};
-      }
-      #custom-power {
-        color: #${c.red};
-        padding-right: 14px;
+        color: alpha(#${c.fg}, 0.4);
       }
     '';
   };
 
+  # A Mac-style dock that slides up when the pointer touches the bottom edge
+  # and hides again, so it takes no screen space: pinned apps, then running
+  # ones, each with a dot while open. Event-driven (Hyprland's socket), so it
+  # does no work while nothing happens. It launches apps as its own child
+  # processes, so KillMode=process keeps them alive when the dock restarts
+  # (for instance after a switch).
+  systemd.user.services.dock = {
+    Unit = {
+      Description = "Dock";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = lib.concatStringsSep " " [
+        (lib.getExe pkgs.nwg-dock-hyprland)
+        "-d" # hide until the pointer reaches the hotspot
+        "-l top -hl top" # below fullscreen windows, so videos stay clean
+        "-i 40 -mb 6"
+        "-c fuzzel -ico view-app-grid-symbolic -lp end"
+        "-g tui.float"
+      ];
+      Restart = "on-failure";
+      KillMode = "process";
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+  xdg.configFile."nwg-dock-hyprland/style.css".text = ''
+    window {
+      background: alpha(#${c.bg2}, 0.55);
+      border: 1px solid alpha(#ffffff, 0.12);
+      border-radius: 20px;
+    }
+    #box {
+      padding: 6px 8px 2px 8px;
+    }
+    button, image {
+      background: none;
+      border: none;
+      box-shadow: none;
+    }
+    button {
+      padding: 2px 4px;
+      margin: 0 1px;
+      border-radius: 12px;
+      color: #${c.fg};
+    }
+    button:hover {
+      background: alpha(#ffffff, 0.12);
+    }
+    #active {
+      border-bottom: none;
+    }
+  '';
+  # Pinned apps. The dock rewrites this file when you pin or unpin from its
+  # menu, so it is written once if missing instead of managed (a managed file
+  # would be read-only).
+  home.activation.dockPins = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    pins="${config.xdg.cacheHome}/nwg-dock-pinned"
+    if [ ! -e "$pins" ]; then
+      run mkdir -p "$(dirname "$pins")"
+      run printf '%s\n' firefox com.mitchellh.ghostty dev.zed.Zed com.anthropic.Claude thunar > "$pins"
+    fi
+  '';
+
+  # Spotlight: a wide, centred search field over frosted glass. Also the
+  # look of the clipboard history and the power menu.
   programs.fuzzel = {
     enable = true;
     settings = {
       main = {
-        font = "${font}:size=11";
-        icon-theme = "Papirus-Dark";
-        prompt = "\"❯ \"";
+        font = "${font}:size=14";
+        icon-theme = "WhiteSur-dark";
+        prompt = "\"󰍉  \"";
+        placeholder = "Search";
         terminal = "ghostty -e";
         launch-prefix = "uwsm app --";
-        width = 38;
-        lines = 10;
+        width = 44;
+        lines = 8;
         horizontal-pad = 16;
-        vertical-pad = 12;
-        inner-pad = 8;
-        line-height = 22;
+        vertical-pad = 14;
+        inner-pad = 10;
+        line-height = 30;
+        image-size-ratio = 0;
       };
       colors = {
-        background = "${c.bg}ff";
-        text = "${c.fgDim}ff";
-        prompt = "${c.accent}ff";
+        background = "${c.bg}c8";
+        text = "${c.fg}ff";
+        prompt = "${c.muted}ff";
         placeholder = "${c.muted}ff";
         input = "${c.fg}ff";
-        match = "${c.yellow}ff";
-        selection = "${c.bg3}ff";
-        selection-text = "${c.fg}ff";
-        selection-match = "${c.yellow}ff";
-        border = "${c.bg4}ff";
+        match = "${c.fg}ff";
+        selection = "${c.accent}ff";
+        selection-text = "ffffffff";
+        selection-match = "ffffffff";
+        border = "ffffff24";
       };
       border = {
-        width = 2;
-        radius = 10;
+        width = 1;
+        radius = 16;
+        selection-radius = 8;
       };
     };
   };
@@ -421,31 +528,31 @@ in
   services.mako = {
     enable = true;
     settings = {
-      font = "${font} 10";
-      background-color = "#${c.bg}";
+      font = "${font} 10.5";
+      background-color = "#${c.bg2}d0";
       text-color = "#${c.fg}";
-      border-color = "#${c.bg4}";
-      progress-color = "over #${c.bg3}";
-      border-radius = 10;
-      border-size = 2;
+      border-color = "#ffffff24";
+      progress-color = "over #${c.bg4}";
+      border-radius = 16;
+      border-size = 1;
       padding = "12,14";
-      margin = "10";
+      margin = "12";
       width = 360;
       icons = true;
-      max-icon-size = 48;
+      max-icon-size = 40;
       default-timeout = 5000;
       "urgency=critical" = {
         border-color = "#${c.red}";
         default-timeout = 0;
       };
-      # Volume and brightness levels from `osd`: centred near the bottom.
+      # Volume and brightness levels from `osd`: a pill near the bottom.
       "app-name=osd" = {
         anchor = "bottom-center";
         outer-margin = "0,0,80,0";
         width = 280;
+        border-radius = 22;
         format = "<b>%s</b>  %b";
-        border-color = "#${c.bg4}";
-        progress-color = "over #${c.accent}38";
+        progress-color = "over #${c.accent}55";
         default-timeout = 1200;
         history = 0;
       };
@@ -462,6 +569,9 @@ in
     ];
   };
 
+  # Lock screen in the Mac layout: the date above a large clock, the user
+  # and a pill-shaped password field below, over the blurred wallpaper. The
+  # blur is computed once when the screen locks.
   programs.hyprlock = {
     enable = true;
     settings = {
@@ -471,51 +581,63 @@ in
           monitor = "";
           path = "${wallpaper}";
           color = "rgb(${c.bg0})";
+          blur_passes = 3;
+          blur_size = 10;
+          brightness = 0.7;
         }
       ];
       label = [
         {
           monitor = "";
-          text = "$TIME";
-          font_family = "${font} ExtraBold";
-          font_size = 96;
-          color = "rgb(${c.fg})";
-          position = "0, 220";
+          text = "cmd[update:60000] date +'%A %-d %B'";
+          font_family = "${font} SemiBold";
+          font_size = 20;
+          color = "rgba(${c.fg}e6)";
+          position = "0, -120";
           halign = "center";
-          valign = "center";
+          valign = "top";
         }
         {
           monitor = "";
-          text = "cmd[update:60000] date +'%A, %d %B'";
-          font_family = font;
-          font_size = 16;
-          color = "rgb(${c.fgDim})";
-          position = "0, 130";
+          text = "$TIME";
+          font_family = "${font} Bold";
+          font_size = 104;
+          color = "rgba(${c.fg}e6)";
+          position = "0, -150";
           halign = "center";
-          valign = "center";
+          valign = "top";
+        }
+        {
+          monitor = "";
+          text = "$USER";
+          font_family = "${font} SemiBold";
+          font_size = 14;
+          color = "rgb(${c.fg})";
+          position = "0, 150";
+          halign = "center";
+          valign = "bottom";
         }
       ];
       input-field = [
         {
           monitor = "";
-          size = "320, 50";
-          rounding = 10;
-          outline_thickness = 2;
-          dots_size = 0.25;
-          dots_spacing = 0.4;
-          outer_color = "rgb(${c.bg4})";
-          inner_color = "rgb(${c.bg})";
+          size = "240, 38";
+          rounding = -1;
+          outline_thickness = 0;
+          dots_size = 0.22;
+          dots_spacing = 0.35;
+          inner_color = "rgba(ffffff26)";
           font_color = "rgb(${c.fg})";
           font_family = font;
-          check_color = "rgb(${c.accent})";
-          fail_color = "rgb(${c.red})";
-          capslock_color = "rgb(${c.yellow})";
-          placeholder_text = "<span foreground='##${c.muted}'>Password</span>";
+          check_color = "rgba(${c.accent}aa)";
+          fail_color = "rgba(${c.red}aa)";
+          capslock_color = "rgba(${c.yellow}aa)";
+          placeholder_text = "<span foreground='##ffffffaa'>Enter Password</span>";
           fail_text = "$FAIL";
           fade_on_empty = false;
-          position = "0, -20";
+          position = "0, 90";
           halign = "center";
-          valign = "center";
+          valign = "bottom";
         }
       ];
     };
@@ -578,8 +700,8 @@ in
 
   services.hyprpolkitagent.enable = true;
 
-  # adw-gtk3 makes GTK 3 apps (Thunar) look like libadwaita ones; Papirus
-  # covers the icons GTK 3 apps ask for that Adwaita no longer ships.
+  # adw-gtk3 makes GTK 3 apps (Thunar) look like libadwaita ones, so every
+  # app shares one style; WhiteSur gives them Big Sur-style icons.
   gtk = {
     enable = true;
     gtk2.enable = false;
@@ -588,19 +710,14 @@ in
       package = pkgs.adw-gtk3;
     };
     iconTheme = {
-      name = "Papirus-Dark";
-      # Papirus falls back to KDE's Breeze icons, which bring Qt and its
-      # database drivers (hundreds of MB). Fall back to Adwaita instead.
-      package = (pkgs.papirus-icon-theme.override { color = "bluegrey"; }).overrideAttrs {
-        propagatedBuildInputs = [ pkgs.hicolor-icon-theme ];
-        postInstall = "sed -i 's/^Inherits=.*/Inherits=Adwaita,hicolor/' $out/share/icons/*/index.theme";
-      };
+      name = "WhiteSur-dark";
+      package = icons;
     };
   };
 
   home.pointerCursor = {
     enable = true;
-    name = "Bibata-Modern-Ice";
+    name = "Bibata-Modern-Classic";
     package = cursor;
     size = 24;
     gtk.enable = true;

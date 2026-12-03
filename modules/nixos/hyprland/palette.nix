@@ -1,50 +1,51 @@
-# Kanagawa Dragon (https://github.com/rebelot/kanagawa.nvim), the colours of
-# the desktop. Ghostty and Zed use their own built-in "Kanagawa Dragon"
-# themes; terminal tools (bat, btop, fzf, delta, Starship) use the terminal's
-# 16 ANSI colours, so everything follows this one palette. Plain data, not an
-# option: imported by ./default.nix and ./session.nix.
+# The desktop's colours: a macOS-style dark appearance. Greys are the dark
+# system greys, accents the dark system colours, and the ANSI colours match
+# Ghostty's built-in "Apple System Colors" theme, so terminal tools (bat,
+# btop, fzf, delta, Starship) follow. Plain data, not an option: imported by
+# ./default.nix and ./session.nix.
 rec {
   # Backgrounds, darkest first.
-  bg0 = "0d0c0c";
-  bg1 = "12120f";
-  bg = "181616";
-  bg2 = "1d1c19";
-  bg3 = "282727";
-  bg4 = "393836";
-  bg5 = "625e5a";
+  bg0 = "0b0b0d";
+  bg1 = "161618";
+  bg = "1e1e1e";
+  bg2 = "2c2c2e";
+  bg3 = "3a3a3c";
+  bg4 = "48484a";
+  bg5 = "636366";
 
-  fg = "c5c9c5";
-  fgDim = "a6a69c";
-  muted = "737c73";
+  fg = "f5f5f7";
+  fgDim = "c7c7cc";
+  muted = "8e8e93";
 
-  red = "c4746e";
-  orange = "b6927b";
-  yellow = "c4b28a";
-  green = "8a9a7b";
-  aqua = "8ea4a2";
-  blue = "8ba4b0";
-  violet = "a292a3";
+  red = "ff453a";
+  orange = "ff9f0a";
+  yellow = "ffd60a";
+  green = "32d74b";
+  aqua = "64d2ff";
+  blue = "0a84ff";
+  violet = "bf5af2";
+  pink = "ff375f";
 
   accent = blue;
 
-  # The 16 ANSI colours, as in Ghostty's "Kanagawa Dragon", for the Linux
+  # The 16 ANSI colours of Ghostty's "Apple System Colors", for the Linux
   # console and tuigreet. Colour 0 is the console background.
   ansi = [
     bg
+    "cc372e"
+    "26a439"
+    "cdac08"
+    "0869cb"
+    "9647bf"
+    "479ec2"
+    "98989d"
+    "464646"
     red
     green
     yellow
     blue
     violet
-    aqua
-    "c8c093"
-    fgDim
-    "e46876"
-    "87a987"
-    "e6c384"
-    "7fb4ca"
-    "938aa9"
-    "7aa89f"
-    fg
+    "76d6ff"
+    "ffffff"
   ];
 }

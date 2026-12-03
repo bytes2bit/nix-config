@@ -119,7 +119,7 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("su - dev -c 'hyprctl -i 0 monitors'", timeout=120)
         errors = hypr("configerrors").strip()
         assert errors in ("", "no errors"), errors
-        for unit in ["waybar", "hypridle", "hyprpaper", "hyprpolkitagent", "pipewire", "wireplumber", "cliphist"]:
+        for unit in ["waybar", "dock", "hypridle", "hyprpaper", "hyprpolkitagent", "pipewire", "wireplumber", "cliphist"]:
             machine.wait_until_succeeds(f"systemctl --user -M dev@ is-active {unit}.service", timeout=60)
 
     with subtest("user secret is decrypted"):
@@ -143,6 +143,21 @@ pkgs.testers.runNixOSTest {
         machine.screenshot("desktop")
         hypr("dispatch 'hl.dsp.focus({ workspace = 2 })'")
         machine.screenshot("bar-and-empty-workspace")
+        # The dock hides until the pointer reaches the bottom edge (its
+        # hotspot layer); a second, always-shown instance shows its look.
+        machine.wait_until_succeeds("su - dev -c 'hyprctl -i 0 layers' | grep -q hotspot", timeout=30)
+        assert "firefox" in user("cat ~/.cache/nwg-dock-pinned")
+        hypr("dispatch 'hl.dsp.focus({ workspace = 1 })'")
+        hypr("dispatch 'hl.dsp.exec_cmd(\"${pkgs.nwg-dock-hyprland}/bin/nwg-dock-hyprland -m -l top -i 40 -mb 6 -c fuzzel -ico view-app-grid-symbolic\")'")
+        machine.wait_until_succeeds("su - dev -c 'hyprctl -i 0 layers' | grep -q nwg-dock", timeout=30)
+        machine.sleep(2)
+        machine.screenshot("dock")
+        machine.succeed("pkill -u dev -f 'nwg-dock-hyprland -m'")
+        hypr("dispatch 'hl.dsp.exec_cmd(\"fuzzel\")'")
+        machine.wait_until_succeeds("pgrep -u dev -x fuzzel", timeout=30)
+        machine.sleep(1)
+        machine.screenshot("spotlight")
+        machine.succeed("pkill -u dev -x fuzzel")
         # PAM unlocked the login keyring, so Claude Desktop stored its key
         # without a keyring password prompt.
         assert "gcr-prompter" not in window_classes(), window_classes()
@@ -230,8 +245,9 @@ pkgs.testers.runNixOSTest {
         user("test -w ~/.claude/settings.json && test -w ~/.codex/config.toml")
         zed = user("cat ~/.config/zed/settings.json")
         assert '"disable_ai": true' in zed or '"disable_ai":true' in zed
-        assert "Kanagawa Dragon" in zed
-        assert "Kanagawa Dragon" in user("cat ~/.config/ghostty/config")
+        assert "macOS Classic Dark" in zed
+        assert "Apple System Colors" in user("cat ~/.config/ghostty/config")
+        assert "Inter" in user("fc-match sans-serif")
         assert "firefox.desktop" in user("xdg-mime query default x-scheme-handler/https")
         assert "dev.zed.Zed.desktop" in user("xdg-mime query default text/plain")
         assert "thunar.desktop" in user("xdg-mime query default inode/directory")

@@ -57,13 +57,13 @@ in
       {
         settings."org/gnome/desktop/interface" = {
           color-scheme = "prefer-dark";
-          accent-color = "slate";
+          accent-color = "blue";
           gtk-theme = "adw-gtk3-dark";
-          icon-theme = "Papirus-Dark";
-          cursor-theme = "Bibata-Modern-Ice";
+          icon-theme = "WhiteSur-dark";
+          cursor-theme = "Bibata-Modern-Classic";
           cursor-size = lib.gvariant.mkInt32 24;
-          font-name = "Adwaita Sans 11";
-          document-font-name = "Adwaita Sans 11";
+          font-name = "Inter 11";
+          document-font-name = "Inter 11";
           monospace-font-name = "JetBrains Mono 11";
         };
       }
@@ -73,12 +73,12 @@ in
   # Run Electron apps (Claude Desktop) natively on Wayland.
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
-  # Adwaita Sans for interfaces, JetBrains Mono for code, Noto for every other
-  # script and emoji, and the Nerd Font symbols (icons in Waybar, eza,
-  # Starship) as a fallback for all of them.
+  # Inter for interfaces (the open typeface closest to the Mac's), JetBrains
+  # Mono for code, Noto for every other script and emoji, and the Nerd Font
+  # symbols (icons in Waybar, eza, Starship) as a fallback for all of them.
   fonts = {
     packages = with pkgs; [
-      adwaita-fonts
+      inter
       jetbrains-mono
       nerd-fonts.symbols-only
       noto-fonts
@@ -86,7 +86,7 @@ in
     ];
     fontconfig.defaultFonts = {
       sansSerif = [
-        "Adwaita Sans"
+        "Inter"
         "Noto Sans"
       ];
       serif = [ "Noto Serif" ];

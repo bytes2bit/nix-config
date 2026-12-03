@@ -8,21 +8,29 @@ Claude Desktop and Codex CLI.
 Every installed package serves a stated requirement. If you need something
 else, add it when you need it, or run it once with `, <command>`.
 
-The whole desktop uses one palette, Kanagawa Dragon
-(`modules/nixos/hyprland/palette.nix`): Hyprland, Waybar, Fuzzel, Mako,
-Hyprlock, the login screen, the console and a wallpaper generated from it at
-build time. Ghostty and Zed use their own "Kanagawa Dragon" themes, and
-terminal tools use the terminal's colours. It is tuned to be light on the
-machine: no blur, transparency or idle animations, hardware video decoding,
-compressed RAM swap, and low-priority Nix builds.
+This branch (`mac`) is an experiment: the desktop takes after macOS. A
+translucent menu bar with the app's name, a dock that slides up from the bottom
+edge, a Spotlight-style launcher on Super+Space, notifications and lock screen
+in the Mac layout, Inter as the interface font, continuous (squircle) window
+corners with soft shadows, and spring animations that keep their momentum when
+interrupted. Colours are the macOS dark system colours
+(`modules/nixos/hyprland/palette.nix`), used by Hyprland, Waybar, the dock,
+Fuzzel, Mako, Hyprlock, the console and a wallpaper generated at build time;
+Ghostty ("Apple System Colors") and Zed ("macOS Classic Dark") match.
+
+The feel is bought where it is cheap: windows stay opaque, and only the bar,
+dock, launcher and notifications are frosted, blurring the cached wallpaper
+(`xray`) instead of live content. Shadows and animations draw only when
+something changes; nothing animates while idle. The rest is unchanged:
+hardware video decoding, compressed RAM swap, low-priority Nix builds.
 
 ## What you get
 
 | Area | Choice |
 | --- | --- |
 | Base | NixOS unstable (pinned in `flake.lock`), Home Manager, systemd-boot (3 s timeout, 10 generations), NetworkManager, firewall, PipeWire + WirePlumber, Bluetooth, power-profiles-daemon, UPower, fwupd, zram swap, systemd-oomd, sudo with password |
-| Desktop | Hyprland (via UWSM, greetd + tuigreet login), Waybar, Fuzzel, Mako (also the volume/brightness display), Hyprlock, Hypridle, Hyprpaper, hyprsunset (night light), cliphist (clipboard history), Thunar, GNOME Keyring, GTK/Hyprland portals |
-| Look | Kanagawa Dragon, adw-gtk3, Papirus icons, Bibata cursor, Adwaita Sans + JetBrains Mono + Noto (all scripts, emoji) + Nerd Font symbols |
+| Desktop | Hyprland (via UWSM, greetd + tuigreet login), Waybar (menu bar), nwg-dock-hyprland (dock), Fuzzel, Mako (also the volume/brightness display), Hyprlock, Hypridle, Hyprpaper, hyprsunset (night light), cliphist (clipboard history), Thunar, GNOME Keyring, GTK/Hyprland portals |
+| Look | macOS-style dark, adw-gtk3, WhiteSur icons, Bibata Classic cursor, Inter + JetBrains Mono + Noto (all scripts, emoji) + Nerd Font symbols |
 | Apps | Ghostty (terminal), Firefox (browser, with uBlock Origin), Zed (editor), nano (fallback editor), Claude Desktop, Codex CLI |
 | Shell | Zsh (autosuggestions, syntax highlighting), Starship, fzf, zoxide, eza, bat, direnv + nix-direnv, nix-index + comma |
 | Utilities | git, gh, lazygit, delta, curl, wget, ripgrep, fd, jq, zip, unzip, btop, fastfetch, powertop, bluetui, nh |
@@ -202,7 +210,7 @@ Run from the repository root. `HOST` defaults to `hostname -s`.
 | Keys | Action |
 | --- | --- |
 | Super + Return | Ghostty |
-| Super + Space | Fuzzel (app launcher) |
+| Super + Space | Launcher (Fuzzel, Spotlight-style) |
 | Super + B / C / E / A | Firefox / Zed / Thunar / Claude Desktop |
 | Super + V | Clipboard history |
 | Super + N / Shift + N | Dismiss notifications / bring the last one back |
@@ -215,18 +223,24 @@ Run from the repository root. `HOST` defaults to `hostname -s`.
 | Super + S / Shift + S | Show or hide the scratchpad / move the window there |
 | Super + drag (left / right) | Move / resize window |
 | Three-finger swipe | Next / previous workspace |
+| Two-finger click | Right click |
 | Print / Shift + Print | Screenshot region / screen to `~/Pictures/Screenshots` and the clipboard |
-| Super + Escape | Lock |
-| Super + Shift + Escape | Power menu (lock, suspend, log out, reboot, shut down) |
+| Super + Escape or Ctrl + Q | Lock |
+| Super + Shift + Escape | Power menu (about, lock, suspend, log out, reboot, shut down); also the NixOS logo in the menu bar |
 | Volume, mute, brightness keys | Work, also on the lock screen, and show the level |
 
 The screen locks after 5 minutes idle, turns off at 5.5 and the laptop
 suspends at 15; a fullscreen window keeps it awake, and so does the coffee cup
 in Waybar. From 20:00 to 07:00 (local time) the screen is warmer.
 
-Waybar, left to right after the clock: tray, stay awake, power profile (click
-to cycle), Wi-Fi (`nmtui`), Bluetooth (`bluetui`), volume (click for the mixer,
-right-click to mute), battery, power menu.
+The menu bar, left to right: the system menu (power menu and "About this
+computer"), the focused app, workspace dots, then tray, stay awake, power
+profile (click to cycle), Bluetooth (`bluetui`), Wi-Fi (`nmtui`), volume (click
+for the mixer, right-click to mute), battery and the clock.
+
+The dock appears when the pointer touches the bottom edge, below the middle of
+the screen, and hides a second after it leaves. Right-click an app to pin or
+unpin it; the grid icon opens the launcher.
 
 In the shell: `cd <part of a path>` jumps to the most used match (zoxide),
 Ctrl+R searches history, Ctrl+T inserts a file, Alt+C changes directory (fzf),
@@ -281,13 +295,15 @@ history and caches stay in `~/.claude*`, `~/.config/Claude` and `~/.codex`.
   use a devShell with the libraries and pkg-config.
 - The desktop is tested in a VM with software rendering: login, session
   services, keyring, app windows, keybinding config, floating tools, the
-  volume display, clipboard history, the power menu, DPMS and toolchains are
-  covered. Hyprpaper and Hyprlock start but cannot draw there (no GPU render
-  node), so the wallpaper and lock screen are unverified visually, and the
-  night light cannot change colours in the VM. Suspend, Bluetooth, audio
+  volume display, clipboard history, the power menu, the dock, the launcher,
+  DPMS and toolchains are covered. Hyprpaper and Hyprlock start but cannot draw
+  there (no GPU render node), so the wallpaper, the frosted glass and the lock
+  screen are unverified visually, and the night light cannot change colours in
+  the VM. How the springs, shadows and blur feel and perform on real hardware
+  has to be judged on the laptop. Suspend, Bluetooth, audio
   devices, screen sharing, GPU acceleration, hardware video decoding and
   signing in to Claude/Codex must be checked on a real laptop.
-- Zed downloads its Kanagawa theme extension on first start; until then it
+- Zed downloads its macOS Classic theme extension on first start; until then it
   uses its default theme. Firefox installs uBlock Origin the same way.
 
 ## License

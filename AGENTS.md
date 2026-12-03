@@ -22,7 +22,7 @@ requirement, not a preference.
   `modules/home/base.nix` for `user.name`.
 - `modules/nixos/hyprland/` follows upstream's desktop convention:
   `default.nix` (system), `session.nix` (Home Manager session), `hyprland.lua`.
-  `palette.nix` holds the desktop colours (Kanagawa Dragon) as plain data, and
+  `palette.nix` holds the desktop colours (macOS-style dark) as plain data, and
   `wallpaper.nix` draws the wallpaper from it at build time.
 - `modules/home/` holds desktop-independent user configuration, one file per
   concern; `modules/home/ai/` the agent settings and shared instructions.
@@ -33,9 +33,9 @@ requirement, not a preference.
 
 - The only custom option is `user.name`. Settings live in the module that uses
   them; there is no shared preferences layer. The one exception is colour:
-  desktop modules import `palette.nix`, apps with a built-in "Kanagawa Dragon"
-  theme (Ghostty, Zed) use it, and terminal tools use ANSI colour names so they
-  follow the terminal.
+  desktop modules import `palette.nix`, Ghostty ("Apple System Colors") and Zed
+  ("macOS Classic Dark") use matching built-in themes, and terminal tools use
+  ANSI colour names so they follow the terminal.
 - Use native NixOS and Home Manager options. Write a custom option, overlay,
   wrapper or script only when no native option exists, and say why in a comment.
 - New system feature: `modules/nixos/<name>.nix`, imported from `base.nix` if
@@ -52,9 +52,12 @@ requirement, not a preference.
 - No empty or placeholder modules for future features.
 - Prefer a package's closure over global installation for helper runtimes
   (Zed gets Node.js and its language servers via `extraPackages`, not `$PATH`).
-- Efficiency is a requirement: no blur, transparency, blinking cursors or
-  animations that run while idle; no resident daemon where an existing one can
-  do the job (the volume display is a Mako notification). Check what a new
+- Efficiency is a requirement: no blinking cursors or animations that run
+  while idle; windows stay opaque, and blur is limited to the bar, dock,
+  launcher and notifications with `xray` (it blurs the cached wallpaper, not
+  live content). No resident daemon where an existing one can do the job (the
+  volume display is a Mako notification; the dock is the one exception, and it
+  is event-driven). Check what a new
   package pulls into the closure (`nix why-depends`) and trim heavy optional
   dependencies (see the cursor, icon and cliphist overrides in `session.nix`).
 - Excluded unless explicitly requested: other desktops, editors, browsers, AI

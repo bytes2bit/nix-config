@@ -33,7 +33,8 @@ Project instruction files take precedence over this one.
   Fuzzel, Mako, Hyprlock; colours in `palette.nix`), `modules/home/` user
   programs and dotfiles, `modules/home/ai/` agent settings.
 - Desktop: Hyprland (Lua config) under UWSM, Waybar, Fuzzel, Mako, Ghostty,
-  Zed, Firefox, Thunar. Theme: Kanagawa Dragon everywhere.
+  Zed, Firefox, Thunar, nwg-dock-hyprland (dock). Theme: macOS-style dark
+  (system colours, Inter, WhiteSur icons) everywhere.
 - To run a tool once without installing it: `, <command>` or
   `nix shell nixpkgs#<package>`.
 - Project dependencies come from the project: a flake devShell (`nix develop`,
