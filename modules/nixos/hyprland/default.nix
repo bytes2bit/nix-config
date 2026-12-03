@@ -5,6 +5,9 @@
   pkgs,
   ...
 }:
+let
+  c = import ./palette.nix;
+in
 {
   home-manager.users.${config.user.name}.imports = [ ./session.nix ];
 
@@ -22,9 +25,16 @@
       "--time"
       "--remember"
       "--asterisks"
+      "--window-padding 2"
+      "--container-padding 2"
+      # ANSI colour names, drawn from console.colors below.
+      "--theme 'border=blue;title=blue;greet=white;prompt=blue;input=white;time=gray;action=gray;button=yellow;container=black;text=white'"
       "--cmd 'uwsm start hyprland-uwsm.desktop'"
     ];
   };
+
+  # The console (and so the greeter) uses the desktop palette.
+  console.colors = c.ansi;
 
   # File chooser and appearance settings for GTK/Electron apps; screen
   # sharing comes from xdg-desktop-portal-hyprland (added by programs.hyprland).
@@ -47,9 +57,14 @@
       {
         settings."org/gnome/desktop/interface" = {
           color-scheme = "prefer-dark";
-          gtk-theme = "Adwaita-dark";
-          icon-theme = "Adwaita";
-          cursor-theme = "Adwaita";
+          accent-color = "slate";
+          gtk-theme = "adw-gtk3-dark";
+          icon-theme = "Papirus-Dark";
+          cursor-theme = "Bibata-Modern-Ice";
+          cursor-size = lib.gvariant.mkInt32 24;
+          font-name = "Adwaita Sans 11";
+          document-font-name = "Adwaita Sans 11";
+          monospace-font-name = "JetBrains Mono 11";
         };
       }
     ];
@@ -58,5 +73,28 @@
   # Run Electron apps (Claude Desktop) natively on Wayland.
   environment.sessionVariables.NIXOS_OZONE_WL = "1";
 
-  fonts.packages = [ pkgs.jetbrains-mono ];
+  # Adwaita Sans for interfaces, JetBrains Mono for code, Noto for every other
+  # script and emoji, and the Nerd Font symbols (icons in Waybar, eza,
+  # Starship) as a fallback for all of them.
+  fonts = {
+    packages = with pkgs; [
+      adwaita-fonts
+      jetbrains-mono
+      nerd-fonts.symbols-only
+      noto-fonts
+      noto-fonts-color-emoji
+    ];
+    fontconfig.defaultFonts = {
+      sansSerif = [
+        "Adwaita Sans"
+        "Noto Sans"
+      ];
+      serif = [ "Noto Serif" ];
+      monospace = [
+        "JetBrains Mono"
+        "Symbols Nerd Font Mono"
+      ];
+      emoji = [ "Noto Color Emoji" ];
+    };
+  };
 }

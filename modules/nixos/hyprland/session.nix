@@ -1,5 +1,5 @@
 # Hyprland user session (Home Manager): compositor config, bar, launcher,
-# notifications, lock, idle, wallpaper and GTK appearance.
+# notifications, lock, idle, night light, wallpaper and GTK appearance.
 {
   lib,
   osConfig,
@@ -7,19 +7,29 @@
   ...
 }:
 let
-  # One Dark, matching Zed's default dark theme and Ghostty's "Atom One Dark".
-  c = {
-    bg = "282c34";
-    bgDark = "21252b";
-    line = "3e4451";
-    fg = "abb2bf";
-    muted = "5c6370";
-    accent = "61afef";
-    red = "e06c75";
-  };
+  c = import ./palette.nix;
   font = "JetBrains Mono";
-  wallpaper = ../../../assets/wallpaper.png;
+  wallpaper = import ./wallpaper.nix {
+    inherit pkgs;
+    palette = c;
+  };
+  xkb = osConfig.services.xserver.xkb;
 
+  # bibata-cursors ships twelve variants (320 MB); keep the one in use.
+  cursor = pkgs.runCommand "bibata-modern-ice" { } ''
+    mkdir -p $out/share/icons
+    cp -r ${pkgs.bibata-cursors}/share/icons/Bibata-Modern-Ice $out/share/icons/
+  '';
+
+  # nixpkgs' cliphist also installs example pickers for wofi, rofi and fzf,
+  # which pull wofi into the system; only the cliphist binary is used here.
+  cliphist = pkgs.cliphist.overrideAttrs {
+    postPatch = "";
+    postInstall = "";
+  };
+
+  # Small scripts for things no package does on its own. Bound to keys in
+  # hyprland.lua and clickable in Waybar.
   screenshot = pkgs.writeShellApplication {
     name = "screenshot";
     runtimeInputs = with pkgs; [
@@ -33,16 +43,122 @@ let
       file="$dir/$(date +%Y-%m-%d_%H-%M-%S).png"
       mkdir -p "$dir"
       case "''${1:-region}" in
-        region) grim -g "$(slurp)" "$file" ;;
+        region) grim -g "$(slurp -b '#${c.bg0}99' -c '#${c.accent}ff' -w 2)" "$file" ;;
         screen) grim "$file" ;;
         *) echo "usage: screenshot [region|screen]" >&2; exit 2 ;;
       esac
       wl-copy --type image/png < "$file"
-      notify-send --app-name=screenshot "Screenshot saved" "$file"
+      notify-send --app-name=screenshot --icon="$file" "Screenshot saved" "$file"
     '';
   };
 
-  xkb = osConfig.services.xserver.xkb;
+  # Volume and brightness keys: change the level, then show it as a Mako
+  # notification with a progress bar that replaces the previous one. No
+  # separate OSD daemon.
+  osd = pkgs.writeShellApplication {
+    name = "osd";
+    runtimeInputs = with pkgs; [
+      wireplumber
+      brightnessctl
+      libnotify
+      gawk
+    ];
+    text = ''
+      sink=@DEFAULT_AUDIO_SINK@
+      source=@DEFAULT_AUDIO_SOURCE@
+      case "''${1:-}" in
+        volume-up) wpctl set-mute "$sink" 0; wpctl set-volume -l 1 "$sink" 5%+ ;;
+        volume-down) wpctl set-volume "$sink" 5%- ;;
+        volume-mute) wpctl set-mute "$sink" toggle ;;
+        mic-mute) wpctl set-mute "$source" toggle ;;
+        brightness-up) brightnessctl -q -e4 -n2 set 5%+ ;;
+        brightness-down) brightnessctl -q -e4 -n2 set 5%- ;;
+        *) echo "usage: osd volume-up|volume-down|volume-mute|mic-mute|brightness-up|brightness-down" >&2; exit 2 ;;
+      esac
+
+      value=""
+      case "$1" in
+        volume-*)
+          state=$(wpctl get-volume "$sink")
+          value=$(awk '{ printf "%d", $2 * 100 }' <<< "$state")
+          if [[ $state == *MUTED* ]]; then title="󰖁  Muted"; else title="󰕾  Volume"; fi
+          ;;
+        mic-*)
+          if [[ $(wpctl get-volume "$source") == *MUTED* ]]; then title="󰍭  Microphone off"; else title="󰍬  Microphone on"; fi
+          ;;
+        brightness-*)
+          value=$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))
+          title="󰃟  Brightness"
+          ;;
+      esac
+
+      id_file="''${XDG_RUNTIME_DIR:-/tmp}/osd.id"
+      id=$(cat "$id_file" 2> /dev/null || echo 0)
+      args=(--app-name=osd --print-id --replace-id="$id" --expire-time=1200)
+      [[ -n $value ]] && args+=(--hint="int:value:$value")
+      notify-send "''${args[@]}" "$title" "''${value:+$value%}" > "$id_file"
+    '';
+  };
+
+  powermenu = pkgs.writeShellApplication {
+    name = "powermenu";
+    runtimeInputs = [ pkgs.fuzzel ];
+    text = ''
+      choice=$(printf '%s\n' \
+        "󰌾  Lock" "󰒲  Suspend" "󰍃  Log out" \
+        "󰜉  Reboot" "󰐥  Shut down" \
+        | fuzzel --dmenu --prompt "" --lines 5 --width 18) || exit 0
+      case "$choice" in
+        *Lock) loginctl lock-session ;;
+        *Suspend) systemctl suspend ;;
+        *"Log out") uwsm stop ;;
+        *Reboot) systemctl reboot ;;
+        *"Shut down") systemctl poweroff ;;
+      esac
+    '';
+  };
+
+  clipboard = pkgs.writeShellApplication {
+    name = "clipboard";
+    runtimeInputs = [
+      cliphist
+      pkgs.fuzzel
+      pkgs.wl-clipboard
+    ];
+    text = ''
+      cliphist list | fuzzel --dmenu --prompt "󰅌  " --with-nth 2 | cliphist decode | wl-copy
+    '';
+  };
+
+  # Wi-Fi and Bluetooth TUIs open in a small floating terminal (window rule
+  # "float-tools" in hyprland.lua).
+  floating = cmd: "uwsm app -- ghostty --class=tui.float --gtk-single-instance=false -e ${cmd}";
+
+  # nmtui's colours (newt), in the terminal's ANSI palette instead of its
+  # default blue and grey.
+  newtColors = lib.concatStringsSep ";" [
+    "root=white,black"
+    "window=lightgray,black"
+    "border=blue,black"
+    "title=blue,black"
+    "textbox=lightgray,black"
+    "label=lightgray,black"
+    "button=black,blue"
+    "actbutton=black,cyan"
+    "compactbutton=lightgray,black"
+    "listbox=lightgray,black"
+    "actlistbox=black,blue"
+    "sellistbox=blue,black"
+    "actsellistbox=black,blue"
+    "entry=white,black"
+    "disentry=gray,black"
+    "checkbox=lightgray,black"
+    "actcheckbox=black,blue"
+    "emptyscale=,black"
+    "fullscale=,blue"
+    "helpline=gray,black"
+    "roottext=gray,black"
+  ];
 in
 {
   wayland.windowManager.hyprland = {
@@ -56,7 +172,7 @@ in
       local xkb = { layout = "${xkb.layout}", variant = "${xkb.variant}", options = "${
         lib.optionalString (xkb.options != null) xkb.options
       }" }
-      local colors = { accent = "rgb(${c.accent})", inactive = "rgb(${c.line})" }
+      local colors = { accent = "rgb(${c.accent})", inactive = "rgb(${c.bg3})" }
 
     ''
     + builtins.readFile ./hyprland.lua;
@@ -64,9 +180,15 @@ in
 
   home.packages = with pkgs; [
     screenshot
+    osd
+    powermenu
+    clipboard
     wl-clipboard
     brightnessctl
     pwvucontrol
+    bluetui
+    # Symbolic icons GTK 4 and libadwaita apps expect; Papirus' fallback.
+    adwaita-icon-theme
   ];
 
   programs.waybar = {
@@ -75,73 +197,188 @@ in
     settings.main = {
       layer = "top";
       position = "top";
-      height = 26;
+      height = 30;
+      spacing = 0;
       modules-left = [ "hyprland/workspaces" ];
       modules-center = [ "clock" ];
       modules-right = [
         "tray"
-        "pulseaudio"
+        "idle_inhibitor"
+        "power-profiles-daemon"
         "network"
         "bluetooth"
+        "pulseaudio"
         "battery"
+        "custom/power"
       ];
+
+      "hyprland/workspaces" = {
+        format = "{id}";
+        persistent-workspaces."*" = 5;
+      };
       clock = {
         format = "{:%a %d %b  %H:%M}";
         tooltip-format = "<tt>{calendar}</tt>";
+        calendar = {
+          mode = "month";
+          format.today = "<span color='#${c.accent}'><b>{}</b></span>";
+        };
       };
-      tray.spacing = 8;
-      pulseaudio = {
-        format = "vol {volume}%";
-        format-muted = "vol muted";
-        on-click = "pwvucontrol";
+      tray = {
+        icon-size = 15;
+        spacing = 10;
+      };
+      idle_inhibitor = {
+        format = "{icon}";
+        format-icons = {
+          activated = "󰅶";
+          deactivated = "󰛊";
+        };
+        tooltip-format-activated = "Staying awake";
+        tooltip-format-deactivated = "Screen locks when idle";
+      };
+      power-profiles-daemon = {
+        format = "{icon}";
+        tooltip-format = "Power profile: {profile} (click to change)";
+        format-icons = {
+          performance = "󰓅";
+          balanced = "󰗑";
+          power-saver = "󰌪";
+        };
       };
       network = {
-        format-wifi = "{essid} {signalStrength}%";
-        format-ethernet = "wired";
-        format-disconnected = "offline";
-        tooltip-format = "{ifname} {ipaddr}";
-        on-click = "ghostty -e nmtui";
+        format-wifi = "{icon}";
+        format-ethernet = "󰈀";
+        format-disconnected = "󰤮";
+        format-icons = [
+          "󰤟"
+          "󰤢"
+          "󰤥"
+          "󰤨"
+        ];
+        tooltip-format-wifi = "{essid}  {signalStrength}%\n{ipaddr}";
+        tooltip-format-ethernet = "{ifname}\n{ipaddr}";
+        tooltip-format-disconnected = "Offline";
+        on-click = floating "env NEWT_COLORS='${newtColors}' nmtui";
       };
       bluetooth = {
-        format = "bt";
-        format-off = "bt off";
+        format = "󰂯";
+        format-off = "󰂲";
         format-disabled = "";
-        format-connected = "bt {device_alias}";
-        on-click = "ghostty -e bluetoothctl";
+        format-connected = "󰂱";
+        tooltip-format = "Bluetooth {status}";
+        tooltip-format-connected = "{device_enumerate}";
+        tooltip-format-enumerate-connected = "{device_alias}";
+        on-click = floating "bluetui";
+      };
+      pulseaudio = {
+        format = "{icon}  {volume}%";
+        format-muted = "󰖁";
+        format-icons.default = [
+          "󰕿"
+          "󰖀"
+          "󰕾"
+        ];
+        tooltip-format = "{desc}";
+        on-click = "uwsm app -- pwvucontrol";
+        on-click-right = "osd volume-mute";
       };
       battery = {
-        format = "bat {capacity}%";
-        format-charging = "chg {capacity}%";
+        format = "{icon}  {capacity}%";
+        format-charging = "󰂄  {capacity}%";
+        format-icons = [
+          "󰁺"
+          "󰁻"
+          "󰁼"
+          "󰁽"
+          "󰁾"
+          "󰁿"
+          "󰂀"
+          "󰂁"
+          "󰂂"
+          "󰁹"
+        ];
+        tooltip-format = "{timeTo}\n{power:.1f} W";
         states = {
-          warning = 20;
+          warning = 25;
           critical = 10;
         };
+      };
+      "custom/power" = {
+        format = "󰐥";
+        tooltip-format = "Power menu";
+        on-click = "powermenu";
       };
     };
     style = ''
       * {
-        font-family: "${font}";
-        font-size: 12px;
+        font-family: "${font}", "Symbols Nerd Font Mono";
+        font-size: 13px;
         min-height: 0;
-      }
-      window#waybar {
-        background: #${c.bgDark};
-        color: #${c.fg};
-      }
-      #workspaces button {
-        padding: 0 6px;
-        color: #${c.muted};
+        border: none;
         border-radius: 0;
       }
-      #workspaces button.active {
+      window#waybar {
+        background: #${c.bg1};
+        color: #${c.fgDim};
+      }
+      tooltip {
+        background: #${c.bg};
+        border: 1px solid #${c.bg4};
+        border-radius: 8px;
+      }
+      tooltip label {
         color: #${c.fg};
-        box-shadow: inset 0 -2px #${c.accent};
       }
-      #clock, #tray, #pulseaudio, #network, #bluetooth, #battery {
-        padding: 0 10px;
+      #workspaces {
+        margin: 4px 6px;
       }
-      #battery.warning, #battery.critical, #pulseaudio.muted, #network.disconnected {
+      #workspaces button {
+        padding: 0 9px;
+        margin: 0 2px;
+        color: #${c.bg5};
+        background: transparent;
+        border-radius: 6px;
+        box-shadow: none;
+        text-shadow: none;
+      }
+      #workspaces button:hover {
+        background: #${c.bg3};
+        color: #${c.fg};
+      }
+      #workspaces button.active {
+        background: #${c.bg3};
+        color: #${c.accent};
+      }
+      #workspaces button.urgent {
         color: #${c.red};
+      }
+      #clock {
+        color: #${c.fg};
+        font-weight: bold;
+      }
+      #tray, #idle_inhibitor, #power-profiles-daemon, #network, #bluetooth,
+      #pulseaudio, #battery, #custom-power {
+        padding: 0 9px;
+      }
+      #idle_inhibitor.activated, #power-profiles-daemon.performance {
+        color: #${c.yellow};
+      }
+      #power-profiles-daemon.power-saver, #battery.charging {
+        color: #${c.green};
+      }
+      #battery.warning:not(.charging) {
+        color: #${c.yellow};
+      }
+      #battery.critical:not(.charging) {
+        color: #${c.red};
+      }
+      #pulseaudio.muted, #network.disconnected, #bluetooth.off {
+        color: #${c.bg5};
+      }
+      #custom-power {
+        color: #${c.red};
+        padding-right: 14px;
       }
     '';
   };
@@ -151,25 +388,32 @@ in
     settings = {
       main = {
         font = "${font}:size=11";
+        icon-theme = "Papirus-Dark";
+        prompt = "\"❯ \"";
         terminal = "ghostty -e";
         launch-prefix = "uwsm app --";
-        width = 40;
-        lines = 12;
+        width = 38;
+        lines = 10;
+        horizontal-pad = 16;
+        vertical-pad = 12;
+        inner-pad = 8;
+        line-height = 22;
       };
       colors = {
         background = "${c.bg}ff";
-        text = "${c.fg}ff";
-        prompt = "${c.muted}ff";
+        text = "${c.fgDim}ff";
+        prompt = "${c.accent}ff";
+        placeholder = "${c.muted}ff";
         input = "${c.fg}ff";
-        match = "${c.accent}ff";
-        selection = "${c.line}ff";
+        match = "${c.yellow}ff";
+        selection = "${c.bg3}ff";
         selection-text = "${c.fg}ff";
-        selection-match = "${c.accent}ff";
-        border = "${c.accent}ff";
+        selection-match = "${c.yellow}ff";
+        border = "${c.bg4}ff";
       };
       border = {
         width = 2;
-        radius = 6;
+        radius = 10;
       };
     };
   };
@@ -180,12 +424,42 @@ in
       font = "${font} 10";
       background-color = "#${c.bg}";
       text-color = "#${c.fg}";
-      border-color = "#${c.line}";
-      border-radius = 6;
+      border-color = "#${c.bg4}";
+      progress-color = "over #${c.bg3}";
+      border-radius = 10;
       border-size = 2;
+      padding = "12,14";
+      margin = "10";
       width = 360;
+      icons = true;
+      max-icon-size = 48;
       default-timeout = 5000;
+      "urgency=critical" = {
+        border-color = "#${c.red}";
+        default-timeout = 0;
+      };
+      # Volume and brightness levels from `osd`: centred near the bottom.
+      "app-name=osd" = {
+        anchor = "bottom-center";
+        outer-margin = "0,0,80,0";
+        width = 280;
+        format = "<b>%s</b>  %b";
+        border-color = "#${c.bg4}";
+        progress-color = "over #${c.accent}38";
+        default-timeout = 1200;
+        history = 0;
+      };
     };
+  };
+
+  # Clipboard history behind Super+V (`clipboard`).
+  services.cliphist = {
+    enable = true;
+    package = cliphist;
+    extraOptions = [
+      "-max-items"
+      "200"
+    ];
   };
 
   programs.hyprlock = {
@@ -195,17 +469,28 @@ in
       background = [
         {
           monitor = "";
-          color = "rgb(${c.bgDark})";
+          path = "${wallpaper}";
+          color = "rgb(${c.bg0})";
         }
       ];
       label = [
         {
           monitor = "";
           text = "$TIME";
-          font_family = font;
-          font_size = 64;
+          font_family = "${font} ExtraBold";
+          font_size = 96;
           color = "rgb(${c.fg})";
-          position = "0, 120";
+          position = "0, 220";
+          halign = "center";
+          valign = "center";
+        }
+        {
+          monitor = "";
+          text = "cmd[update:60000] date +'%A, %d %B'";
+          font_family = font;
+          font_size = 16;
+          color = "rgb(${c.fgDim})";
+          position = "0, 130";
           halign = "center";
           valign = "center";
         }
@@ -213,17 +498,22 @@ in
       input-field = [
         {
           monitor = "";
-          size = "300, 48";
-          rounding = 6;
+          size = "320, 50";
+          rounding = 10;
           outline_thickness = 2;
-          outer_color = "rgb(${c.line})";
+          dots_size = 0.25;
+          dots_spacing = 0.4;
+          outer_color = "rgb(${c.bg4})";
           inner_color = "rgb(${c.bg})";
           font_color = "rgb(${c.fg})";
+          font_family = font;
           check_color = "rgb(${c.accent})";
           fail_color = "rgb(${c.red})";
-          placeholder_text = "Password";
+          capslock_color = "rgb(${c.yellow})";
+          placeholder_text = "<span foreground='##${c.muted}'>Password</span>";
+          fail_text = "$FAIL";
           fade_on_empty = false;
-          position = "0, 0";
+          position = "0, -20";
           halign = "center";
           valign = "center";
         }
@@ -258,6 +548,21 @@ in
     };
   };
 
+  # Warmer screen from 20:00 to 07:00 (local time, see time.timeZone).
+  services.hyprsunset = {
+    enable = true;
+    settings.profile = [
+      {
+        time = "7:00";
+        identity = true;
+      }
+      {
+        time = "20:00";
+        temperature = 4500;
+      }
+    ];
+  };
+
   services.hyprpaper = {
     enable = true;
     settings = {
@@ -273,24 +578,30 @@ in
 
   services.hyprpolkitagent.enable = true;
 
+  # adw-gtk3 makes GTK 3 apps (Thunar) look like libadwaita ones; Papirus
+  # covers the icons GTK 3 apps ask for that Adwaita no longer ships.
   gtk = {
     enable = true;
     gtk2.enable = false;
-    # GTK 3 has no built-in theme named Adwaita-dark; this package ships it.
     theme = {
-      name = "Adwaita-dark";
-      package = pkgs.gnome-themes-extra;
+      name = "adw-gtk3-dark";
+      package = pkgs.adw-gtk3;
     };
     iconTheme = {
-      name = "Adwaita";
-      package = pkgs.adwaita-icon-theme;
+      name = "Papirus-Dark";
+      # Papirus falls back to KDE's Breeze icons, which bring Qt and its
+      # database drivers (hundreds of MB). Fall back to Adwaita instead.
+      package = (pkgs.papirus-icon-theme.override { color = "bluegrey"; }).overrideAttrs {
+        propagatedBuildInputs = [ pkgs.hicolor-icon-theme ];
+        postInstall = "sed -i 's/^Inherits=.*/Inherits=Adwaita,hicolor/' $out/share/icons/*/index.theme";
+      };
     };
   };
 
   home.pointerCursor = {
     enable = true;
-    name = "Adwaita";
-    package = pkgs.adwaita-icon-theme;
+    name = "Bibata-Modern-Ice";
+    package = cursor;
     size = 24;
     gtk.enable = true;
   };

@@ -19,6 +19,7 @@ in
     extensions = [
       "nix"
       "toml"
+      "kanagawa-themes"
     ];
 
     userSettings = {
@@ -30,14 +31,25 @@ in
       };
       auto_update = false;
 
+      # Same palette as the desktop; One Dark until the extension has
+      # downloaded on first start.
       theme = {
         mode = "dark";
-        dark = "One Dark";
-        light = "One Light";
+        dark = "Kanagawa Dragon";
+        light = "Kanagawa Lotus";
       };
       buffer_font_family = "JetBrains Mono";
       buffer_font_size = 14;
+      ui_font_family = "Adwaita Sans";
       ui_font_size = 15;
+
+      # Quiet chrome: less to look at, nothing redrawing while idle.
+      cursor_blink = false;
+      current_line_highlight = "gutter";
+      indent_guides.coloring = "indent_aware";
+      inlay_hints.enabled = true;
+      tab_bar.show_nav_history_buttons = false;
+      title_bar.show_sign_in = false;
 
       format_on_save = "on";
       ensure_final_newline_on_save = true;

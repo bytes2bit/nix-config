@@ -3,13 +3,22 @@
     enable = true;
     enableZshIntegration = true;
     settings = {
-      theme = "Atom One Dark";
+      # Same palette as the desktop (modules/nixos/hyprland/palette.nix).
+      theme = "Kanagawa Dragon";
       font-family = "JetBrains Mono";
       font-size = 11;
       window-decoration = "none";
-      window-padding-x = 6;
-      window-padding-y = 4;
+      window-padding-x = 12;
+      window-padding-y = 10;
+      window-padding-balance = true;
+      cursor-style = "bar";
+      # A blinking cursor redraws twice a second for nothing.
+      cursor-style-blink = false;
+      mouse-hide-while-typing = true;
       confirm-close-surface = false;
+      resize-overlay = "never";
+      # Every window shares one process (and its memory and font cache).
+      gtk-single-instance = true;
     };
   };
 

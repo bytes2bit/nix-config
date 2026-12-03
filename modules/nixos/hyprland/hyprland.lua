@@ -1,5 +1,5 @@
 -- Hyprland configuration. session.nix prepends `xkb` (keyboard layout from the
--- host's services.xserver.xkb.*) and `colors`.
+-- host's services.xserver.xkb.*) and `colors` (from palette.nix).
 -- Reference: https://wiki.hypr.land/configuring/ and the API stubs shipped
 -- with Hyprland in share/hypr/stubs/hl.meta.lua.
 
@@ -7,8 +7,8 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 
 hl.config({
     general = {
-        gaps_in = 3,
-        gaps_out = 6,
+        gaps_in = 4,
+        gaps_out = 8,
         border_size = 2,
         col = {
             active_border = colors.accent,
@@ -18,13 +18,14 @@ hl.config({
         layout = "dwindle",
     },
 
+    -- No blur or shadows: they cost GPU time on every frame for little gain.
     decoration = {
-        rounding = 6,
+        rounding = 8,
         shadow = { enabled = false },
         blur = { enabled = false },
     },
 
-    animations = { enabled = false },
+    animations = { enabled = true },
 
     dwindle = { preserve_split = true },
 
@@ -32,6 +33,15 @@ hl.config({
         force_default_wallpaper = 0,
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
+        -- Links opened from other apps bring their browser window forward.
+        focus_on_activate = true,
+        mouse_move_enables_dpms = true,
+        key_press_enables_dpms = true,
+    },
+
+    cursor = {
+        inactive_timeout = 5,
+        hide_on_key_press = true,
     },
 
     ecosystem = {
@@ -44,9 +54,23 @@ hl.config({
         kb_variant = xkb.variant,
         kb_options = xkb.options,
         follow_mouse = 1,
-        touchpad = { natural_scroll = true },
+        touchpad = {
+            natural_scroll = true,
+            disable_while_typing = true,
+        },
     },
 })
+
+-- Short, decelerating animations: quick enough never to wait for, and
+-- nothing animates while idle (no border or gradient loops).
+hl.curve("out", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
+hl.animation({ leaf = "global", enabled = true, speed = 3, bezier = "out" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 2.5, bezier = "out", style = "popin 90%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 1.5, bezier = "out", style = "popin 90%" })
+hl.animation({ leaf = "border", enabled = false })
+hl.animation({ leaf = "layers", enabled = true, speed = 2, bezier = "out", style = "fade" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 2.5, bezier = "out", style = "slidefade 15%" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 2.5, bezier = "out", style = "slidefadevert 15%" })
 
 -- Three-finger horizontal swipe switches workspaces.
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
@@ -56,6 +80,32 @@ hl.window_rule({
     name = "suppress-maximize-events",
     match = { class = ".*" },
     suppress_event = "maximize",
+})
+
+-- Small tools (Wi-Fi, Bluetooth, volume) float in the middle of the screen.
+hl.window_rule({
+    name = "float-tools",
+    match = { class = "^(tui\\.float|com\\.saivert\\.pwvucontrol)$" },
+    float = true,
+    size = { 900, 580 },
+    center = true,
+})
+
+-- Firefox's picture-in-picture video stays on top on every workspace.
+hl.window_rule({
+    name = "pip",
+    match = { title = "^Picture-in-Picture$" },
+    float = true,
+    pin = true,
+    size = { 640, 360 },
+    move = { "monitor_w-660", "monitor_h-380" },
+})
+
+-- Videos and presentations in fullscreen keep the screen awake.
+hl.window_rule({
+    name = "fullscreen-stays-awake",
+    match = { class = ".*" },
+    idle_inhibit = "fullscreen",
 })
 
 ---------------------
@@ -77,9 +127,14 @@ hl.bind(mod .. " + C", app("zeditor"))
 hl.bind(mod .. " + E", app("thunar"))
 hl.bind(mod .. " + A", app("claude-desktop"))
 
+-- Clipboard history, notifications
+hl.bind(mod .. " + V", hl.dsp.exec_cmd("clipboard"))
+hl.bind(mod .. " + N", hl.dsp.exec_cmd("makoctl dismiss --all"))
+hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("makoctl restore"))
+
 -- Session
 hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("loginctl lock-session"))
-hl.bind(mod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("uwsm stop"))
+hl.bind(mod .. " + SHIFT + ESCAPE", hl.dsp.exec_cmd("powermenu"))
 
 -- Screenshots: saved to ~/Pictures/Screenshots and copied to the clipboard.
 hl.bind("PRINT", hl.dsp.exec_cmd("screenshot region"))
@@ -88,7 +143,7 @@ hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("screenshot screen"))
 -- Windows
 hl.bind(mod .. " + Q", hl.dsp.window.close())
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
-hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mod .. " + SHIFT + SPACE", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mod .. " + T", hl.dsp.layout("togglesplit"))
 
 local directions = {
@@ -103,18 +158,22 @@ end
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
--- Workspaces 1-10 (key 0 is workspace 10)
+-- Workspaces 1-10 (key 0 is workspace 10), the previous one, and a scratchpad
+-- that slides over any workspace.
 for i = 1, 10 do
     local key = i % 10
     hl.bind(mod .. " + " .. key, hl.dsp.focus({ workspace = i }))
     hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
+hl.bind(mod .. " + TAB", hl.dsp.focus({ workspace = "previous" }))
+hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("scratch"))
+hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:scratch" }))
 
--- Laptop keys; these also work while the screen is locked.
+-- Laptop keys show their level briefly (`osd`); they also work while locked.
 local held = { locked = true, repeating = true }
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), held)
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), held)
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), held)
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), held)
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("osd volume-up"), held)
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("osd volume-down"), held)
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("osd volume-mute"), { locked = true })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("osd mic-mute"), { locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("osd brightness-up"), held)
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("osd brightness-down"), held)
