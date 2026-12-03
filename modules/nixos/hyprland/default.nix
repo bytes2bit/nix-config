@@ -45,6 +45,10 @@ in
   security.pam.services.greetd.enableGnomeKeyring = true;
   security.pam.services.hyprlock = { };
 
+  # NixOS turns on speech-dispatcher for every graphical desktop; nothing here
+  # uses text-to-speech, and its voices add ~0.7 GiB to the closure.
+  services.speechd.enable = false;
+
   programs.thunar.enable = true;
   services.gvfs.enable = true; # Trash and removable drives in Thunar
 
