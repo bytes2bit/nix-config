@@ -9,6 +9,9 @@
 let
   c = import ./palette.nix;
   font = "JetBrains Mono";
+  # One text size for the bar, launcher and notifications, matching Ghostty
+  # (../../home/ghostty.nix) and the GTK fonts (./default.nix).
+  fontSize = 11;
   wallpaper = import ./wallpaper.nix {
     inherit pkgs;
     palette = c;
@@ -131,8 +134,10 @@ let
   };
 
   # Wi-Fi and Bluetooth TUIs open in a small floating terminal (window rule
-  # "float-tools" in hyprland.lua).
-  floating = cmd: "uwsm app -- ghostty --class=tui.float --gtk-single-instance=false -e ${cmd}";
+  # "float-tools" in hyprland.lua matches the title). The window belongs to
+  # the resident Ghostty service, which gives each one its own scope, so
+  # there is nothing for UWSM to wrap.
+  floating = cmd: "ghostty +new-window --title=tui.float -e ${cmd}";
 
   # nmtui's colours (newt), in the terminal's ANSI palette instead of its
   # default blue and grey.
@@ -197,7 +202,7 @@ in
     settings.main = {
       layer = "top";
       position = "top";
-      height = 30;
+      height = 32;
       spacing = 0;
       modules-left = [ "hyprland/workspaces" ];
       modules-center = [ "clock" ];
@@ -221,7 +226,12 @@ in
         tooltip-format = "<tt>{calendar}</tt>";
         calendar = {
           mode = "month";
-          format.today = "<span color='#${c.accent}'><b>{}</b></span>";
+          format = {
+            months = "<span color='#${c.fg}'><b>{}</b></span>";
+            weekdays = "<span color='#${c.muted}'>{}</span>";
+            days = "<span color='#${c.fgDim}'>{}</span>";
+            today = "<span color='#${c.accent}'><b><u>{}</u></b></span>";
+          };
         };
       };
       tray = {
@@ -280,12 +290,13 @@ in
           "󰕾"
         ];
         tooltip-format = "{desc}";
-        on-click = "uwsm app -- pwvucontrol";
+        on-click = "uwsm-app -- pwvucontrol";
         on-click-right = "osd volume-mute";
       };
       battery = {
         format = "{icon}  {capacity}%";
         format-charging = "󰂄  {capacity}%";
+        format-plugged = "󰚥  {capacity}%";
         format-icons = [
           "󰁺"
           "󰁻"
@@ -310,16 +321,22 @@ in
         on-click = "powermenu";
       };
     };
+    # Three rounded segments (workspaces, clock, status) on the darkest
+    # background, inset by Hyprland's outer gap so they line up with windows.
+    # Colour only marks state: the active workspace, warnings, power.
     style = ''
       * {
         font-family: "${font}", "Symbols Nerd Font Mono";
-        font-size: 13px;
+        font-size: ${toString fontSize}pt;
         min-height: 0;
         border: none;
         border-radius: 0;
+        box-shadow: none;
+        text-shadow: none;
+        transition: none;
       }
       window#waybar {
-        background: #${c.bg1};
+        background: #${c.bg0};
         color: #${c.fgDim};
       }
       tooltip {
@@ -329,56 +346,82 @@ in
       }
       tooltip label {
         color: #${c.fg};
+        padding: 2px 4px;
       }
-      #workspaces {
-        margin: 4px 6px;
+      .modules-left, .modules-center, .modules-right {
+        background: #${c.bg2};
+        border: 1px solid #${c.bg3};
+        border-radius: 8px;
+        margin: 4px 0;
+        padding: 0 3px;
       }
+      .modules-left {
+        margin-left: 8px;
+      }
+      .modules-right {
+        margin-right: 8px;
+      }
+
       #workspaces button {
-        padding: 0 9px;
-        margin: 0 2px;
-        color: #${c.bg5};
+        padding: 0 8px;
+        margin: 3px 1px;
+        color: #${c.fgDim};
         background: transparent;
         border-radius: 6px;
-        box-shadow: none;
-        text-shadow: none;
+      }
+      #workspaces button.empty {
+        color: #${c.bg5};
       }
       #workspaces button:hover {
         background: #${c.bg3};
         color: #${c.fg};
       }
       #workspaces button.active {
-        background: #${c.bg3};
-        color: #${c.accent};
+        background: #${c.accent};
+        color: #${c.bg0};
+        font-weight: bold;
       }
       #workspaces button.urgent {
-        color: #${c.red};
+        background: #${c.red};
+        color: #${c.bg0};
       }
+
       #clock {
         color: #${c.fg};
         font-weight: bold;
+        padding: 0 10px;
       }
+
       #tray, #idle_inhibitor, #power-profiles-daemon, #network, #bluetooth,
       #pulseaudio, #battery, #custom-power {
-        padding: 0 9px;
+        padding: 0 8px;
+        margin: 3px 0;
+        border-radius: 6px;
+      }
+      #idle_inhibitor:hover, #power-profiles-daemon:hover, #network:hover,
+      #bluetooth:hover, #pulseaudio:hover, #custom-power:hover {
+        background: #${c.bg3};
+        color: #${c.fg};
       }
       #idle_inhibitor.activated, #power-profiles-daemon.performance {
         color: #${c.yellow};
       }
-      #power-profiles-daemon.power-saver, #battery.charging {
+      #power-profiles-daemon.power-saver, #battery.charging, #battery.plugged {
         color: #${c.green};
       }
       #battery.warning:not(.charging) {
         color: #${c.yellow};
       }
       #battery.critical:not(.charging) {
-        color: #${c.red};
+        background: #${c.red};
+        color: #${c.bg0};
       }
       #pulseaudio.muted, #network.disconnected, #bluetooth.off {
         color: #${c.bg5};
       }
       #custom-power {
         color: #${c.red};
-        padding-right: 14px;
+        margin-left: 3px;
       }
     '';
   };
@@ -387,11 +430,11 @@ in
     enable = true;
     settings = {
       main = {
-        font = "${font}:size=11";
+        font = "${font}:size=${toString fontSize}";
         icon-theme = "Papirus-Dark";
         prompt = "\"❯ \"";
-        terminal = "ghostty -e";
-        launch-prefix = "uwsm app --";
+        terminal = "ghostty +new-window -e";
+        launch-prefix = "uwsm-app --";
         width = 38;
         lines = 10;
         horizontal-pad = 16;
@@ -421,7 +464,7 @@ in
   services.mako = {
     enable = true;
     settings = {
-      font = "${font} 10";
+      font = "${font} ${toString fontSize}";
       background-color = "#${c.bg}";
       text-color = "#${c.fg}";
       border-color = "#${c.bg4}";

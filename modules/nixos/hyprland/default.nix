@@ -17,6 +17,9 @@ in
     enable = true;
     withUWSM = true;
   };
+  # The daemon behind `uwsm-app` (the launcher, keybindings, Waybar). It
+  # otherwise starts on the first launch, which then takes a second longer.
+  systemd.user.services.wayland-wm-app-daemon.wantedBy = [ "graphical-session.target" ];
 
   services.greetd = {
     enable = true;

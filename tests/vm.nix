@@ -119,7 +119,8 @@ pkgs.testers.runNixOSTest {
         machine.wait_until_succeeds("su - dev -c 'hyprctl -i 0 monitors'", timeout=120)
         errors = hypr("configerrors").strip()
         assert errors in ("", "no errors"), errors
-        for unit in ["waybar", "hypridle", "hyprpaper", "hyprpolkitagent", "pipewire", "wireplumber", "cliphist"]:
+        for unit in ["waybar", "hypridle", "hyprpaper", "hyprpolkitagent", "pipewire", "wireplumber", "cliphist",
+                     "app-com.mitchellh.ghostty", "wayland-wm-app-daemon"]:
             machine.wait_until_succeeds(f"systemctl --user -M dev@ is-active {unit}.service", timeout=60)
 
     with subtest("user secret is decrypted"):
@@ -128,7 +129,7 @@ pkgs.testers.runNixOSTest {
 
     with subtest("applications open windows"):
         apps = {
-            "ghostty": "com.mitchellh.ghostty",
+            "ghostty +new-window": "com.mitchellh.ghostty",
             "thunar": "thunar",
             "firefox": "firefox",
             "zeditor": "dev.zed.Zed",
@@ -162,7 +163,7 @@ pkgs.testers.runNixOSTest {
         machine.succeed(f"printf '%s\\n' {shlex.quote(bar['network']['on-click'])} > /tmp/wifi.sh && chmod 755 /tmp/wifi.sh")
         hypr("dispatch 'hl.dsp.exec_cmd(\"/tmp/wifi.sh\")'")
         machine.wait_until_succeeds("su - dev -c 'hyprctl -i 0 -j clients' | grep -q tui.float", timeout=60)
-        tool = [c for c in clients() if c["class"] == "tui.float"][0]
+        tool = [c for c in clients() if c["title"] == "tui.float"][0]
         assert tool["floating"] and tool["size"] == [900, 580], tool
         machine.sleep(2)
         machine.screenshot("wifi")

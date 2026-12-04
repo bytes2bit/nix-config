@@ -82,14 +82,14 @@ hl.window_rule({
     suppress_event = "maximize",
 })
 
--- Small tools (Wi-Fi, Bluetooth, volume) float in the middle of the screen.
-hl.window_rule({
-    name = "float-tools",
-    match = { class = "^(tui\\.float|com\\.saivert\\.pwvucontrol)$" },
-    float = true,
-    size = { 900, 580 },
-    center = true,
-})
+-- Small tools float in the middle of the screen: Wi-Fi and Bluetooth (Ghostty
+-- windows titled "tui.float", see session.nix) and the volume mixer.
+for name, match in pairs({
+    ["float-tools"] = { title = "^tui\\.float$" },
+    ["float-mixer"] = { class = "^com\\.saivert\\.pwvucontrol$" },
+}) do
+    hl.window_rule({ name = name, match = match, float = true, size = { 900, 580 }, center = true })
+end
 
 -- Firefox's picture-in-picture video stays on top on every workspace.
 hl.window_rule({
@@ -114,13 +114,16 @@ hl.window_rule({
 
 local mod = "SUPER"
 
--- Launch through UWSM so each app gets its own systemd scope.
+-- Launch through UWSM so each app gets its own systemd scope. `uwsm-app` asks
+-- UWSM's resident app daemon instead of starting Python for every launch
+-- (`uwsm app`), which saves ~0.25 s per app.
 local function app(cmd)
-    return hl.dsp.exec_cmd("uwsm app -- " .. cmd)
+    return hl.dsp.exec_cmd("uwsm-app -- " .. cmd)
 end
 
--- Applications
-hl.bind(mod .. " + RETURN", app("ghostty"))
+-- Applications. Terminals open in the resident Ghostty service (ghostty.nix),
+-- which puts each window in its own scope.
+hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd("ghostty +new-window"))
 hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd("fuzzel"))
 hl.bind(mod .. " + B", app("firefox"))
 hl.bind(mod .. " + C", app("zeditor"))
