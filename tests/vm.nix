@@ -128,12 +128,14 @@ pkgs.testers.runNixOSTest {
         assert user("cat ~/.config/sops-nix/secrets/example").strip() == "hello-from-sops"
 
     with subtest("applications open windows"):
+        # Launched as the keybindings and Fuzzel do: through UWSM's app
+        # daemon, which must find the apps on the session's PATH.
         apps = {
             "ghostty +new-window": "com.mitchellh.ghostty",
-            "thunar": "thunar",
-            "firefox": "firefox",
-            "zeditor": "dev.zed.Zed",
-            "claude-desktop": "com.anthropic.Claude",
+            "uwsm-app -- thunar": "thunar",
+            "uwsm-app -- firefox": "firefox",
+            "uwsm-app -- zeditor": "dev.zed.Zed",
+            "uwsm-app -- claude-desktop": "com.anthropic.Claude",
         }
         for cmd, cls in apps.items():
             hypr(f"dispatch 'hl.dsp.exec_cmd(\"{cmd}\")'")

@@ -19,7 +19,9 @@ in
   };
   # The daemon behind `uwsm-app` (the launcher, keybindings, Waybar). It
   # otherwise starts on the first launch, which then takes a second longer.
-  systemd.user.services.wayland-wm-app-daemon.wantedBy = [ "graphical-session.target" ];
+  # Wanted from the target, not declared under systemd.user.services: that
+  # would add NixOS's minimal PATH to the daemon, which then finds no apps.
+  systemd.user.targets.graphical-session.wants = [ "wayland-wm-app-daemon.service" ];
 
   services.greetd = {
     enable = true;
