@@ -23,7 +23,7 @@ compressed RAM swap, and low-priority Nix builds.
 | Base | NixOS unstable (pinned in `flake.lock`), Home Manager, systemd-boot (3 s timeout, 10 generations), NetworkManager, firewall, PipeWire + WirePlumber, Bluetooth, power-profiles-daemon, UPower, fwupd, zram swap, systemd-oomd, sudo with password |
 | Desktop | Hyprland (via UWSM, greetd + tuigreet login), Waybar, Fuzzel, Mako (also the volume/brightness display), Hyprlock, Hypridle, Hyprpaper, hyprsunset (night light), cliphist (clipboard history), Thunar, GNOME Keyring, GTK/Hyprland portals |
 | Look | Kanagawa Dragon, adw-gtk3, Papirus icons, Bibata cursor, Adwaita Sans + JetBrains Mono + Noto (all scripts, emoji) + Nerd Font symbols |
-| Apps | Ghostty (terminal), Firefox (browser, with uBlock Origin), Zed (editor), nano (fallback editor), Claude Desktop, Codex CLI |
+| Apps | Ghostty (terminal), Firefox (browser, with uBlock Origin), Zed (editor), nano (fallback editor), Claude Desktop, Codex CLI; ChatGPT on the elitebook host |
 | Shell | Zsh (autosuggestions, syntax highlighting), Starship, fzf, zoxide, eza, bat, direnv + nix-direnv, nix-index + comma |
 | Utilities | git, gh, lazygit, delta, curl, wget, ripgrep, fd, jq, zip, unzip, btop, fastfetch, powertop, bluetui, nh |
 | Measuring | hyperfine, perf, strace |

@@ -28,6 +28,12 @@
   # the GPU's media engine instead of the CPU, which saves a lot of battery.
   hardware.graphics.extraPackages = [ pkgs.intel-media-driver ];
 
+  # OpenAI's official ChatGPT desktop app (its .deb, packaged in nixpkgs).
+  # Codex's 1.2 GiB tool runtime is left out of the store: the app downloads
+  # it to ~/.cache only when a feature needs it, and runs it through nix-ld
+  # (enabled in claude-desktop.nix).
+  environment.systemPackages = [ (pkgs.chatgpt.override { skip-primary-runtime = true; }) ];
+
   home-manager.users.${config.user.name} = {
     programs.git.settings.user = {
       name = "mohamedamine-dev";

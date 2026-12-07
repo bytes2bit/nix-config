@@ -20,7 +20,12 @@
   };
 
   config = {
-    nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "claude-desktop" ];
+    nixpkgs.config.allowUnfreePredicate =
+      pkg:
+      builtins.elem (lib.getName pkg) [
+        "claude-desktop"
+        "chatgpt"
+      ];
 
     nix = {
       channel.enable = false;
