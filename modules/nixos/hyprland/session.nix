@@ -649,5 +649,11 @@ in
     gtk.enable = true;
   };
 
+  # gtk and pointerCursor would also write their theme to dconf, which the
+  # system database (default.nix) already sets. Home Manager writes it at
+  # boot through a throwaway D-Bus session; that starts gvfs, which mounts
+  # ~/.gvfs and crashes, and the dead mount breaks listing ~ in Thunar.
+  dconf.enable = false;
+
   xdg.mimeApps.defaultApplications."inode/directory" = "thunar.desktop";
 }
