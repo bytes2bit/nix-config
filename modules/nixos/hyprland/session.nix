@@ -274,12 +274,20 @@ in
       bluetooth = {
         format = "󰂯";
         format-off = "󰂲";
-        format-disabled = "";
+        # Soft-blocked (rfkill) stays visible: hiding it left no way back.
+        # Without an adapter (late USB enumeration, the VM) a click could
+        # only open bluetui to an error, so the icon waits for one.
+        format-disabled = "󰂲";
+        format-no-controller = "";
         format-connected = "󰂱";
         tooltip-format = "Bluetooth {status}";
         tooltip-format-connected = "{device_enumerate}";
         tooltip-format-enumerate-connected = "{device_alias}";
-        on-click = floating "bluetui";
+        # bluetui only prints an rfkill hint and exits when the adapter is
+        # blocked, which closes its window at once. systemd-rfkill keeps the
+        # unblocked state across reboots, and the seat user may write
+        # /dev/rfkill, so no sudo.
+        on-click = "rfkill unblock bluetooth; ${floating "bluetui"}";
       };
       pulseaudio = {
         format = "{icon}  {volume}%";
@@ -416,7 +424,8 @@ in
         background: #${c.red};
         color: #${c.bg0};
       }
-      #pulseaudio.muted, #network.disconnected, #bluetooth.off {
+      #pulseaudio.muted, #network.disconnected, #bluetooth.off,
+      #bluetooth.disabled {
         color: #${c.bg5};
       }
       #custom-power {
